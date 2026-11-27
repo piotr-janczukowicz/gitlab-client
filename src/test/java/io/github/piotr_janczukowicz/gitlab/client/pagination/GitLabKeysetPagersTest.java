@@ -35,7 +35,7 @@ class GitLabKeysetPagersTest {
     private static final URI BASE = URI.create("https://gitlab.example.test");
     private static final String API = "https://gitlab.example.test/api/v4";
     private static final JsonCodec JSON = new ItemCodec();
-    private static final GitLabListSpec<Item> KEYSET = GitLabListSpec.offsetOrKeyset(JsonTypes.listOf(Item.class));
+    private static final GitLabListSpec<Item> KEYSET = GitLabListSpec.offsetAndKeyset(JsonTypes.listOf(Item.class));
 
     @Test
     void start_shouldSendTheFourKeysetParameters_whenAKeysetRequestIsGiven() throws IOException {
@@ -190,7 +190,7 @@ class GitLabKeysetPagersTest {
     }
 
     @Test
-    void offsetOrKeyset_shouldAllowNoneOffsetAndKeysetRequests_whenCreated() {
+    void offsetAndKeyset_shouldAllowNoneOffsetAndKeysetRequests_whenCreated() {
         assertThat(KEYSET.allowedKinds())
                 .containsExactlyInAnyOrder(
                         GitLabPageRequestKind.NONE, GitLabPageRequestKind.OFFSET, GitLabPageRequestKind.KEYSET);
@@ -239,7 +239,7 @@ class GitLabKeysetPagersTest {
                                 .baseUri(BASE)
                                 .pagination(PaginationConfiguration.defaults())
                                 .build(),
-                        (transport, retry) -> transport)
+                        (transport, retry, detector) -> transport)
                 .build();
     }
 

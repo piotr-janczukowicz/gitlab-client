@@ -24,20 +24,20 @@ class GitLabListSpecTest {
     }
 
     @Test
-    void requireAllowed_shouldAcceptARequestOfAnAllowedKind_whenTheSpecAllowsIt() {
+    void requireSupported_shouldAcceptARequestOfAnAllowedKind_whenTheSpecAllowsIt() {
         final GitLabListSpec<String> spec = GitLabListSpec.offset(JsonTypes.listOf(String.class));
 
-        final Throwable thrown = catchThrowable(() -> spec.requireAllowed(GitLabPageRequest.byPage()));
+        final Throwable thrown = catchThrowable(() -> spec.requireSupported(GitLabPageRequest.byPage()));
 
         assertThat(thrown).isNull();
     }
 
     @Test
-    void requireAllowed_shouldRefuseARequestOfAnotherKind_whenTheSpecDoesNotAllowIt() {
+    void requireSupported_shouldRefuseARequestOfAnotherKind_whenTheSpecDoesNotAllowIt() {
         final GitLabListSpec<String> spec =
                 new GitLabListSpec<>(Set.of(GitLabPageRequestKind.OFFSET), JsonTypes.listOf(String.class));
 
-        final Throwable thrown = catchThrowable(() -> spec.requireAllowed(GitLabPageRequest.none()));
+        final Throwable thrown = catchThrowable(() -> spec.requireSupported(GitLabPageRequest.none()));
 
         assertThat(thrown)
                 .isInstanceOf(IllegalArgumentException.class)

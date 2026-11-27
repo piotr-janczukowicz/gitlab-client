@@ -104,7 +104,7 @@ class GitLabErrorsIntegrationTest {
                         failure -> assertSoftly(softly -> {
                             softly.assertThat(failure.getClass()).isEqualTo(GitLabApiException.class);
                             softly.assertThat(failure).hasMessage("GitLab API request failed with HTTP 502");
-                            softly.assertThat(failure.rawBody()).contains("<html>502 Bad Gateway</html>");
+                            softly.assertThat(failure.body()).contains("<html>502 Bad Gateway</html>");
                         }));
     }
 

@@ -123,7 +123,7 @@ class GitLabPaginationIntegrationTest {
                     .list(
                             HttpCall.get("/projects/1/issues"),
                             GitLabKeysetRequest.of("id", "asc", 1),
-                            GitLabListSpec.offsetOrKeyset(JsonTypes.listOf(Issue.class)))
+                            GitLabListSpec.offsetAndKeyset(JsonTypes.listOf(Issue.class)))
                     .all();
         }
 
@@ -141,7 +141,7 @@ class GitLabPaginationIntegrationTest {
                     .issues(
                             "group/sub/project",
                             GitLabKeysetRequest.of("id", "asc", 1),
-                            GitLabListSpec.offsetOrKeyset(JsonTypes.listOf(Issue.class)))
+                            GitLabListSpec.offsetAndKeyset(JsonTypes.listOf(Issue.class)))
                     .all();
         }
 

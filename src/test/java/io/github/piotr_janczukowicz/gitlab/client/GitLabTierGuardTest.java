@@ -44,7 +44,7 @@ class GitLabTierGuardTest {
         assertSoftly(softly -> {
             softly.assertThat(exception.operation()).isEqualTo("listEpics");
             softly.assertThat(exception.required()).isEqualTo(GitLabTier.ULTIMATE);
-            softly.assertThat(exception.configured()).isEqualTo(GitLabTier.PREMIUM);
+            softly.assertThat(exception.configuredTier()).isEqualTo(GitLabTier.PREMIUM);
         });
     }
 

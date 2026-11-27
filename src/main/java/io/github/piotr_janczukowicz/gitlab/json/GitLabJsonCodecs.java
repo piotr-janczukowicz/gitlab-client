@@ -15,7 +15,7 @@ public final class GitLabJsonCodecs {
     /**
      * The codec that the client packages use. It reads {@code snake_case} names as record components, ignores
      * properties a type does not have, reads every timestamp shape that GitLab sends, and decodes collections as
-     * immutable ones. It also knows the models of every {@link GitLabJsonModule} that a provider registers.
+     * immutable ones.
      *
      * <p>A property that the JSON leaves out is not an error: a primitive record component then reads as {@code 0} or
      * {@code false}, so a model that must tell "absent" from zero uses a boxed type. A property that is present with

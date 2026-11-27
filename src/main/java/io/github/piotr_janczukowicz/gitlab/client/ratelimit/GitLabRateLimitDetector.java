@@ -61,7 +61,7 @@ public enum GitLabRateLimitDetector implements RateLimitDetector {
     }
 
     @Override
-    public Optional<RateLimitSignal> detectExhaustion(
+    public Optional<RateLimitSignal> detectSpent(
             final HttpResponse response, final HttpRequest request, final Clock clock) {
         requireNonNull(response, RESPONSE_PARAMETER);
         requireNonNull(request, REQUEST_PARAMETER);

@@ -12,7 +12,7 @@ gitlab.com. Pass it to `GitLabClients.create(authentication, userAgent, configur
 | `transport` | Connection and concurrency limits of the HTTP transport |
 | `retry` | How a failed request is retried; see [Rate limiting](rate-limiting.md) |
 | `mutationInterval` | The least time between two requests that change state; zero for no pacing |
-| `conditionalCacheMaxEntries`, `conditionalCacheMaxBodyBytes`, `conditionalCacheMaxBytes` | Limits of the conditional (ETag) cache |
+| `conditionalCache` | Limits of the conditional (ETag) cache: `maxEntries`, `maxBodyBytes` and `maxBytes` of `ConditionalCacheConfiguration` |
 | `rateLimitListener` | Receives the quota that responses report |
 | `callObserver` | Observes every call |
 | `allowInsecureHttp` | Allows `http://` for a base URI; off by default |

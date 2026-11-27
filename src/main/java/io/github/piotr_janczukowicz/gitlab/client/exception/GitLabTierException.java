@@ -59,7 +59,7 @@ public final class GitLabTierException extends RuntimeException {
      *
      * @return the tier
      */
-    public GitLabTier configured() {
+    public GitLabTier configuredTier() {
         return configured;
     }
 

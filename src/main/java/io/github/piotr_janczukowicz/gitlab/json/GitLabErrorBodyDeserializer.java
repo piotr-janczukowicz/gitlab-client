@@ -38,8 +38,8 @@ final class GitLabErrorBodyDeserializer extends StdDeserializer<GitLabErrorBody>
         return new GitLabErrorBody(
                 messageText(message),
                 fieldErrors(message),
-                JsonNodes.textOrNull(tree, "error"),
-                JsonNodes.textOrNull(tree, "error_description"));
+                JsonNodes.text(tree, "error"),
+                JsonNodes.text(tree, "error_description"));
     }
 
     private static @Nullable String messageText(final @Nullable JsonNode message) {

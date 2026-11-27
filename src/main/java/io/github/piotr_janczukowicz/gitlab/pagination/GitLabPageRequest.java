@@ -15,14 +15,14 @@ public sealed interface GitLabPageRequest permits GitLabNoneRequest, GitLabOffse
      *
      * @return the size, or empty to use the configured page size
      */
-    OptionalInt explicitPerPage();
+    OptionalInt perPage();
 
     /**
      * Adds the parameters that select the first page.
      *
      * @param query receives the parameters; an existing entry of the same name is replaced
      */
-    void putQueryParameters(Map<String, String> query);
+    void addQuery(Map<String, String> query);
 
     /**
      * The first page, with the configured page size.

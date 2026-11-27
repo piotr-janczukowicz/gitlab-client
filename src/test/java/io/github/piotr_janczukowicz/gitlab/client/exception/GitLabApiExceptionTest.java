@@ -33,7 +33,7 @@ class GitLabApiExceptionTest {
         assertSoftly(softly -> {
             softly.assertThat(exception).isInstanceOf(HttpException.class).hasMessage("boom");
             softly.assertThat(exception.statusCode()).isEqualTo(500);
-            softly.assertThat(exception.rawBody()).contains("raw");
+            softly.assertThat(exception.body()).contains("raw");
             softly.assertThat(exception.headers().get("X-Request-Id")).contains("req-1");
             softly.assertThat(exception.method()).contains(HttpMethod.POST);
             softly.assertThat(exception.uri()).contains(URI_OF_CALL);
@@ -55,7 +55,7 @@ class GitLabApiExceptionTest {
         final GitLabApiException exception = new GitLabApiException(500, "boom", null, HttpHeaders.empty(), null, null);
 
         assertSoftly(softly -> {
-            softly.assertThat(exception.rawBody()).isEmpty();
+            softly.assertThat(exception.body()).isEmpty();
             softly.assertThat(exception.method()).isEmpty();
             softly.assertThat(exception.uri()).isEmpty();
         });

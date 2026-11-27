@@ -1,13 +1,13 @@
 package io.github.piotr_janczukowicz.gitlab.client;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireAtLeast;
-import static io.github.piotr_janczukowicz.util.ValidationUtils.requireBetween;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabApiBase;
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitListener;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.client.HttpCallObserver;
+import io.github.piotr_janczukowicz.http.transport.ConditionalCacheConfiguration;
 import io.github.piotr_janczukowicz.http.transport.HttpTransportConfiguration;
 import io.github.piotr_janczukowicz.http.transport.RetryConfiguration;
 import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
@@ -31,20 +31,13 @@ public final class GitLabClientConfiguration {
     private static final String GITLAB_COM_TIER_MESSAGE =
             "a tier cannot be set for gitlab.com: a gitlab.com subscription belongs to a top-level group, so one token "
                     + "can reach groups of different tiers; set a tier only for a self-managed or Dedicated instance";
-    private static final int MIN_CONCURRENT_REQUESTS = 1;
-    private static final int MAX_CONCURRENT_REQUESTS = 100;
-    private static final int DEFAULT_CACHE_ENTRIES = 64;
-    private static final int DEFAULT_CACHE_BODY_BYTES = 1024 * 1024;
-    private static final long DEFAULT_CACHE_BYTES = 4L * 1024 * 1024;
 
     private final URI baseUri;
     private final HttpHeaders defaultHeaders;
     private final HttpTransportConfiguration transport;
     private final RetryConfiguration retry;
     private final Duration mutationInterval;
-    private final int conditionalCacheMaxEntries;
-    private final int conditionalCacheMaxBodyBytes;
-    private final long conditionalCacheMaxBytes;
+    private final ConditionalCacheConfiguration conditionalCache;
     private final @Nullable GitLabRateLimitListener rateLimitListener;
     private final @Nullable HttpCallObserver callObserver;
     private final boolean isInsecureHttpAllowed;
@@ -52,35 +45,20 @@ public final class GitLabClientConfiguration {
     private final @Nullable GitLabTier tier;
     private final PaginationConfiguration pagination;
 
-    private GitLabClientConfiguration(
-            final URI baseUri,
-            final HttpHeaders defaultHeaders,
-            final HttpTransportConfiguration transport,
-            final RetryConfiguration retry,
-            final Duration mutationInterval,
-            final int conditionalCacheMaxEntries,
-            final int conditionalCacheMaxBodyBytes,
-            final long conditionalCacheMaxBytes,
-            final @Nullable GitLabRateLimitListener rateLimitListener,
-            final @Nullable HttpCallObserver callObserver,
-            final boolean isInsecureHttpAllowed,
-            final @Nullable GitLabFlavor flavor,
-            final @Nullable GitLabTier tier,
-            final PaginationConfiguration pagination) {
-        this.baseUri = baseUri;
-        this.defaultHeaders = defaultHeaders;
-        this.transport = transport;
-        this.retry = retry;
-        this.mutationInterval = mutationInterval;
-        this.conditionalCacheMaxEntries = conditionalCacheMaxEntries;
-        this.conditionalCacheMaxBodyBytes = conditionalCacheMaxBodyBytes;
-        this.conditionalCacheMaxBytes = conditionalCacheMaxBytes;
-        this.rateLimitListener = rateLimitListener;
-        this.callObserver = callObserver;
-        this.isInsecureHttpAllowed = isInsecureHttpAllowed;
-        this.flavor = flavor;
-        this.tier = tier;
-        this.pagination = pagination;
+    @SuppressWarnings("PMD.LawOfDemeter")
+    private GitLabClientConfiguration(final Builder builder) {
+        this.baseUri = builder.baseUri;
+        this.defaultHeaders = builder.defaultHeaders;
+        this.transport = builder.transport;
+        this.retry = builder.retry;
+        this.mutationInterval = builder.mutationInterval;
+        this.conditionalCache = builder.conditionalCache;
+        this.rateLimitListener = builder.rateLimitListener;
+        this.callObserver = builder.callObserver;
+        this.isInsecureHttpAllowed = builder.isInsecureHttpAllowed;
+        this.flavor = builder.flavor;
+        this.tier = builder.tier;
+        this.pagination = builder.pagination;
     }
 
     /**
@@ -147,30 +125,12 @@ public final class GitLabClientConfiguration {
     }
 
     /**
-     * Most responses that the conditional cache keeps.
+     * Limits of the conditional cache, which cannot be switched off.
      *
-     * @return the limit, at least one
+     * @return the cache limits
      */
-    public int conditionalCacheMaxEntries() {
-        return conditionalCacheMaxEntries;
-    }
-
-    /**
-     * Largest body that the conditional cache keeps.
-     *
-     * @return the limit in bytes, at least one
-     */
-    public int conditionalCacheMaxBodyBytes() {
-        return conditionalCacheMaxBodyBytes;
-    }
-
-    /**
-     * Most bytes of bodies that the conditional cache keeps in all.
-     *
-     * @return the limit in bytes, at least one
-     */
-    public long conditionalCacheMaxBytes() {
-        return conditionalCacheMaxBytes;
+    public ConditionalCacheConfiguration conditionalCache() {
+        return conditionalCache;
     }
 
     /**
@@ -235,9 +195,7 @@ public final class GitLabClientConfiguration {
         private HttpTransportConfiguration transport = HttpTransportConfiguration.defaults();
         private RetryConfiguration retry = RetryConfiguration.defaults();
         private Duration mutationInterval = Duration.ZERO;
-        private int conditionalCacheMaxEntries = DEFAULT_CACHE_ENTRIES;
-        private int conditionalCacheMaxBodyBytes = DEFAULT_CACHE_BODY_BYTES;
-        private long conditionalCacheMaxBytes = DEFAULT_CACHE_BYTES;
+        private ConditionalCacheConfiguration conditionalCache = ConditionalCacheConfiguration.defaults();
         private @Nullable GitLabRateLimitListener rateLimitListener;
         private @Nullable HttpCallObserver callObserver;
         private boolean isInsecureHttpAllowed;
@@ -274,7 +232,7 @@ public final class GitLabClientConfiguration {
         /**
          * Connection and concurrency limits of the transport.
          *
-         * @param transport the settings; {@code maxConcurrentRequests} must be from 1 to 100
+         * @param transport the settings; a limit on requests in flight from 1 to 100
          * @return this builder
          * @throws NullPointerException if {@code transport} is {@code null}
          */
@@ -286,18 +244,12 @@ public final class GitLabClientConfiguration {
         /**
          * How a failed request is retried.
          *
-         * @param retry the settings, with the default rate-limit detector: the client installs the one for GitLab
+         * @param retry the settings
          * @return this builder
          * @throws NullPointerException if {@code retry} is {@code null}
-         * @throws IllegalArgumentException if {@code retry} has a rate-limit detector of its own
          */
         public Builder retry(final RetryConfiguration retry) {
-            requireNonNull(retry, "retry");
-            if (!retry.hasDefaultRateLimitDetector()) {
-                throw new IllegalArgumentException(
-                        "retry must keep the default rate-limit detector: GitLab clients always use their own");
-            }
-            this.retry = retry;
+            this.retry = requireNonNull(retry, "retry");
             return this;
         }
 
@@ -315,35 +267,14 @@ public final class GitLabClientConfiguration {
         }
 
         /**
-         * Most responses that the conditional cache keeps.
+         * Limits of the conditional cache, which cannot be switched off.
          *
-         * @param conditionalCacheMaxEntries the limit, at least one
+         * @param conditionalCache the cache limits
          * @return this builder
+         * @throws NullPointerException if {@code conditionalCache} is {@code null}
          */
-        public Builder conditionalCacheMaxEntries(final int conditionalCacheMaxEntries) {
-            this.conditionalCacheMaxEntries = conditionalCacheMaxEntries;
-            return this;
-        }
-
-        /**
-         * Largest body that the conditional cache keeps.
-         *
-         * @param conditionalCacheMaxBodyBytes the limit in bytes, at least one
-         * @return this builder
-         */
-        public Builder conditionalCacheMaxBodyBytes(final int conditionalCacheMaxBodyBytes) {
-            this.conditionalCacheMaxBodyBytes = conditionalCacheMaxBodyBytes;
-            return this;
-        }
-
-        /**
-         * Most bytes of bodies that the conditional cache keeps in all.
-         *
-         * @param conditionalCacheMaxBytes the limit in bytes, at least one
-         * @return this builder
-         */
-        public Builder conditionalCacheMaxBytes(final long conditionalCacheMaxBytes) {
-            this.conditionalCacheMaxBytes = conditionalCacheMaxBytes;
+        public Builder conditionalCache(final ConditionalCacheConfiguration conditionalCache) {
+            this.conditionalCache = requireNonNull(conditionalCache, "conditionalCache");
             return this;
         }
 
@@ -420,39 +351,16 @@ public final class GitLabClientConfiguration {
          *
          * @return the configuration
          * @throws IllegalArgumentException if the base URI is not an acceptable instance root, a tier is set for
-         *     gitlab.com (the flavor, set or derived from the base URI, is {@link GitLabFlavor#GITLAB_COM}), the
-         *     transport allows fewer than 1 or more than 100 concurrent requests, the mutation interval is negative, or
-         *     a conditional cache limit is below one
+         *     gitlab.com (the flavor, set or derived from the base URI, is {@link GitLabFlavor#GITLAB_COM}), or the
+         *     mutation interval is negative
          */
         public GitLabClientConfiguration build() {
             GitLabApiBase.of(baseUri);
             if (tier != null && effectiveFlavor() == GitLabFlavor.GITLAB_COM) {
                 throw new IllegalArgumentException(GITLAB_COM_TIER_MESSAGE);
             }
-            requireBetween(
-                    transport.maxConcurrentRequests(),
-                    MIN_CONCURRENT_REQUESTS,
-                    MAX_CONCURRENT_REQUESTS,
-                    "maxConcurrentRequests");
             requireAtLeast(mutationInterval, Duration.ZERO, "mutationInterval");
-            requireAtLeast(conditionalCacheMaxEntries, 1, "conditionalCacheMaxEntries");
-            requireAtLeast(conditionalCacheMaxBodyBytes, 1, "conditionalCacheMaxBodyBytes");
-            requireAtLeast(conditionalCacheMaxBytes, 1L, "conditionalCacheMaxBytes");
-            return new GitLabClientConfiguration(
-                    baseUri,
-                    defaultHeaders,
-                    transport,
-                    retry,
-                    mutationInterval,
-                    conditionalCacheMaxEntries,
-                    conditionalCacheMaxBodyBytes,
-                    conditionalCacheMaxBytes,
-                    rateLimitListener,
-                    callObserver,
-                    isInsecureHttpAllowed,
-                    flavor,
-                    tier,
-                    pagination);
+            return new GitLabClientConfiguration(this);
         }
 
         private GitLabFlavor effectiveFlavor() {

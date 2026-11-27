@@ -91,7 +91,7 @@ public final class GitLabPagers {
         requireNonNull(target, "target");
         requireNonNull(request, "request");
         requireNonNull(spec, "spec");
-        spec.requireAllowed(request);
+        spec.requireSupported(request);
         return new Session<>(executor, json, pagination, target, request, spec.type()).fetchFirst();
     }
 

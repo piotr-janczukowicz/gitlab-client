@@ -29,6 +29,4 @@ module io.github.piotr_janczukowicz.gitlabclient {
     opens io.github.piotr_janczukowicz.gitlab.json to
             tools.jackson.databind,
             common.core;
-
-    uses io.github.piotr_janczukowicz.gitlab.json.GitLabJsonModule;
 }

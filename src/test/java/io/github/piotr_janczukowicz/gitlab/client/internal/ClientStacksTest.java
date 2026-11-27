@@ -88,7 +88,7 @@ class ClientStacksTest {
                         AuthenticationProviders.bearer("token"),
                         "gitlab-test/1.0",
                         configuration,
-                        (transport, retry) -> transport)
+                        (transport, retry, detector) -> transport)
                 .build();
     }
 
@@ -136,7 +136,7 @@ class ClientStacksTest {
         final AuthenticationProvider auth = AuthenticationProviders.bearer("token");
 
         final Throwable thrown = catchThrowable(
-                () -> ClientStacks.assemble(base, auth, " ", configuration, (transport, retry) -> transport));
+                () -> ClientStacks.assemble(base, auth, " ", configuration, (transport, retry, detector) -> transport));
 
         assertSoftly(softly -> {
             softly.assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
@@ -170,7 +170,7 @@ class ClientStacksTest {
                         AuthenticationProviders.bearer("token"),
                         "gitlab-test/1.0",
                         configuration,
-                        (transport, retry) -> transport)
+                        (transport, retry, detector) -> transport)
                 .build();
     }
 }

@@ -1,6 +1,6 @@
 package io.github.piotr_janczukowicz.gitlab.pagination;
 
-import static io.github.piotr_janczukowicz.util.ValidationUtils.requireAtLeastIfPresent;
+import static io.github.piotr_janczukowicz.util.ValidationUtils.requireAtLeast;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNotBlank;
 
 import java.util.Map;
@@ -18,10 +18,10 @@ import org.jspecify.annotations.Nullable;
  *
  * @param orderBy the column to order by; the values that an endpoint accepts are listed in its documentation
  * @param sort {@code asc} or {@code desc}
- * @param perPage the page size, or {@code null} to use the configured one; GitLab accepts at most 100
+ * @param pageSize the page size, or {@code null} to use the configured one; GitLab accepts at most 100
  */
 public record GitLabKeysetRequest(
-        String orderBy, String sort, @Nullable Integer perPage) implements GitLabPageRequest {
+        String orderBy, String sort, @Nullable Integer pageSize) implements GitLabPageRequest {
 
     private static final Set<String> SORTS = Set.of("asc", "desc");
 
@@ -31,7 +31,7 @@ public record GitLabKeysetRequest(
         if (!SORTS.contains(sort)) {
             throw new IllegalArgumentException("sort must be asc or desc");
         }
-        requireAtLeastIfPresent(perPage, 1, "perPage");
+        requireAtLeast(pageSize, 1, "perPage");
     }
 
     /**
@@ -61,12 +61,12 @@ public record GitLabKeysetRequest(
     }
 
     @Override
-    public OptionalInt explicitPerPage() {
-        return perPage == null ? OptionalInt.empty() : OptionalInt.of(perPage);
+    public OptionalInt perPage() {
+        return pageSize == null ? OptionalInt.empty() : OptionalInt.of(pageSize);
     }
 
     @Override
-    public void putQueryParameters(final Map<String, String> query) {
+    public void addQuery(final Map<String, String> query) {
         query.put("pagination", "keyset");
         query.put("order_by", orderBy);
         query.put("sort", sort);

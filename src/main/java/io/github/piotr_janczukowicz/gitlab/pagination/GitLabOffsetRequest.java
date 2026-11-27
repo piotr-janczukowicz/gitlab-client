@@ -1,7 +1,6 @@
 package io.github.piotr_janczukowicz.gitlab.pagination;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireAtLeast;
-import static io.github.piotr_janczukowicz.util.ValidationUtils.requireAtLeastIfPresent;
 
 import java.util.Map;
 import java.util.OptionalInt;
@@ -13,16 +12,16 @@ import org.jspecify.annotations.Nullable;
  * {@link IllegalArgumentException}.
  *
  * @param page the page to start at, counted from one
- * @param perPage the page size, or {@code null} to use the configured one; GitLab accepts at most 100
+ * @param pageSize the page size, or {@code null} to use the configured one; GitLab accepts at most 100
  */
-public record GitLabOffsetRequest(int page, @Nullable Integer perPage) implements GitLabPageRequest {
+public record GitLabOffsetRequest(int page, @Nullable Integer pageSize) implements GitLabPageRequest {
 
     /** Name of the query parameter that holds the page number. */
     public static final String PAGE_PARAM = "page";
 
     public GitLabOffsetRequest {
         requireAtLeast(page, 1, PAGE_PARAM);
-        requireAtLeastIfPresent(perPage, 1, "perPage");
+        requireAtLeast(pageSize, 1, "perPage");
     }
 
     /**
@@ -49,12 +48,12 @@ public record GitLabOffsetRequest(int page, @Nullable Integer perPage) implement
     }
 
     @Override
-    public OptionalInt explicitPerPage() {
-        return perPage == null ? OptionalInt.empty() : OptionalInt.of(perPage);
+    public OptionalInt perPage() {
+        return pageSize == null ? OptionalInt.empty() : OptionalInt.of(pageSize);
     }
 
     @Override
-    public void putQueryParameters(final Map<String, String> query) {
+    public void addQuery(final Map<String, String> query) {
         query.put(PAGE_PARAM, String.valueOf(page));
     }
 }

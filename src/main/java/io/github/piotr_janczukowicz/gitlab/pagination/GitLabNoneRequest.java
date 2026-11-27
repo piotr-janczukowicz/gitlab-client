@@ -7,12 +7,12 @@ import java.util.OptionalInt;
 public record GitLabNoneRequest() implements GitLabPageRequest {
 
     @Override
-    public OptionalInt explicitPerPage() {
+    public OptionalInt perPage() {
         return OptionalInt.empty();
     }
 
     @Override
-    public void putQueryParameters(final Map<String, String> query) {
+    public void addQuery(final Map<String, String> query) {
         // The server's defaults apply: there is nothing to add.
     }
 }

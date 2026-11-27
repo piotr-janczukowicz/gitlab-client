@@ -27,34 +27,34 @@ class GitLabOffsetRequestTest {
         final GitLabPageRequest request = GitLabPageRequest.none();
         final Map<String, String> query = new LinkedHashMap<>();
 
-        request.putQueryParameters(query);
+        request.addQuery(query);
 
         assertSoftly(softly -> {
             softly.assertThat(request).isInstanceOf(GitLabNoneRequest.class);
             softly.assertThat(query).isEmpty();
-            softly.assertThat(request.explicitPerPage()).isEmpty();
+            softly.assertThat(request.perPage()).isEmpty();
         });
     }
 
     @Test
-    void putQueryParameters_shouldAddThePageNumber_whenAnOffsetRequestIsGiven() {
+    void addQuery_shouldAddThePageNumber_whenAnOffsetRequestIsGiven() {
         final Map<String, String> query = new LinkedHashMap<>();
 
-        GitLabOffsetRequest.of(3).putQueryParameters(query);
+        GitLabOffsetRequest.of(3).addQuery(query);
 
         assertThat(query).containsExactly(Map.entry("page", "3"));
     }
 
     @Test
-    void explicitPerPage_shouldBeTheSizeOfTheRequest_whenOneWasGiven() {
-        final OptionalInt explicit = GitLabOffsetRequest.of(2, 25).explicitPerPage();
+    void perPage_shouldBeTheSizeOfTheRequest_whenOneWasGiven() {
+        final OptionalInt explicit = GitLabOffsetRequest.of(2, 25).perPage();
 
         assertThat(explicit).hasValue(25);
     }
 
     @Test
-    void explicitPerPage_shouldBeEmpty_whenNoSizeWasGiven() {
-        final OptionalInt explicit = GitLabOffsetRequest.of(2).explicitPerPage();
+    void perPage_shouldBeEmpty_whenNoSizeWasGiven() {
+        final OptionalInt explicit = GitLabOffsetRequest.of(2).perPage();
 
         assertThat(explicit).isEmpty();
     }
