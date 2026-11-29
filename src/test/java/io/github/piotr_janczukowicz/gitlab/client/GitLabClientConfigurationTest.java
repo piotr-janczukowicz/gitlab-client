@@ -7,14 +7,13 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitListener;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.client.HttpCallObserver;
+import io.github.piotr_janczukowicz.http.transport.ConditionalCacheConfiguration;
 import io.github.piotr_janczukowicz.http.transport.HttpTransportConfiguration;
-import io.github.piotr_janczukowicz.http.transport.RateLimitDetector;
 import io.github.piotr_janczukowicz.http.transport.RetryConfiguration;
 import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.net.URI;
 import java.time.Duration;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -33,9 +32,7 @@ class GitLabClientConfigurationTest {
                     .isEqualTo(HttpTransportConfiguration.builder().build());
             softly.assertThat(configuration.retry()).isEqualTo(RetryConfiguration.defaults());
             softly.assertThat(configuration.mutationInterval()).isEqualTo(Duration.ZERO);
-            softly.assertThat(configuration.conditionalCacheMaxEntries()).isEqualTo(64);
-            softly.assertThat(configuration.conditionalCacheMaxBodyBytes()).isEqualTo(1024 * 1024);
-            softly.assertThat(configuration.conditionalCacheMaxBytes()).isEqualTo(4L * 1024 * 1024);
+            softly.assertThat(configuration.conditionalCache()).isEqualTo(ConditionalCacheConfiguration.defaults());
             softly.assertThat(configuration.callObserver()).isNull();
             softly.assertThat(configuration.allowInsecureHttp()).isFalse();
             softly.assertThat(configuration.flavor()).isEmpty();
@@ -52,15 +49,15 @@ class GitLabClientConfigurationTest {
                 PaginationConfiguration.builder().perPage(50).build();
         final HttpTransportConfiguration transport =
                 HttpTransportConfiguration.builder().maxConcurrentRequests(4).build();
+        final ConditionalCacheConfiguration cache =
+                ConditionalCacheConfiguration.builder().maxEntries(8).build();
 
         final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
                 .baseUri(URI.create("https://gitlab.example.test/gitlab"))
                 .defaultHeaders(headers)
                 .transport(transport)
                 .mutationInterval(Duration.ofMillis(250))
-                .conditionalCacheMaxEntries(8)
-                .conditionalCacheMaxBodyBytes(2048)
-                .conditionalCacheMaxBytes(65_536L)
+                .conditionalCache(cache)
                 .callObserver(observer)
                 .allowInsecureHttp(true)
                 .flavor(GitLabFlavor.DEDICATED)
@@ -73,9 +70,7 @@ class GitLabClientConfigurationTest {
             softly.assertThat(configuration.defaultHeaders()).isEqualTo(headers);
             softly.assertThat(configuration.transport()).isEqualTo(transport);
             softly.assertThat(configuration.mutationInterval()).isEqualTo(Duration.ofMillis(250));
-            softly.assertThat(configuration.conditionalCacheMaxEntries()).isEqualTo(8);
-            softly.assertThat(configuration.conditionalCacheMaxBodyBytes()).isEqualTo(2048);
-            softly.assertThat(configuration.conditionalCacheMaxBytes()).isEqualTo(65_536L);
+            softly.assertThat(configuration.conditionalCache()).isSameAs(cache);
             softly.assertThat(configuration.callObserver()).isSameAs(observer);
             softly.assertThat(configuration.allowInsecureHttp()).isTrue();
             softly.assertThat(configuration.flavor()).contains(GitLabFlavor.DEDICATED);
@@ -95,41 +90,14 @@ class GitLabClientConfigurationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {101, 1000})
-    void build_shouldRefuse_whenMaxConcurrentRequestsIsAboveHundred(final int maxConcurrentRequests) {
-        final HttpTransportConfiguration transport = HttpTransportConfiguration.builder()
-                .maxConcurrentRequests(maxConcurrentRequests)
-                .build();
-        final GitLabClientConfiguration.Builder builder =
-                GitLabClientConfiguration.builder().transport(transport);
+    @ValueSource(ints = {0, 101, 1000})
+    void transport_shouldRefuseConcurrency_whenOutsideOneToOneHundred(final int maxConcurrentRequests) {
+        final HttpTransportConfiguration.Builder transport =
+                HttpTransportConfiguration.builder().maxConcurrentRequests(maxConcurrentRequests);
 
-        final Throwable thrown = catchThrowable(builder::build);
+        final Throwable thrown = catchThrowable(transport::build);
 
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("maxConcurrentRequests");
-    }
-
-    @ParameterizedTest
-    @ValueSource(ints = {0, -1})
-    void build_shouldRefuse_whenConditionalCacheLimitIsBelowOne(final int limit) {
-        final GitLabClientConfiguration.Builder builder = GitLabClientConfiguration.builder()
-                .conditionalCacheMaxEntries(limit)
-                .conditionalCacheMaxBodyBytes(limit)
-                .conditionalCacheMaxBytes(limit);
-
-        final Throwable thrown = catchThrowable(builder::build);
-
-        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("conditionalCacheMax");
-    }
-
-    @Test
-    void retry_shouldRefuse_whenItBringsItsOwnRateLimitDetector() {
-        final RateLimitDetector detector = (response, clock) -> Optional.empty();
-        final RetryConfiguration custom = RetryConfiguration.defaults().withRateLimitDetector(detector);
-        final GitLabClientConfiguration.Builder builder = GitLabClientConfiguration.builder();
-
-        final Throwable thrown = catchThrowable(() -> builder.retry(custom));
-
-        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("rate-limit detector");
     }
 
     @Test
@@ -142,7 +110,7 @@ class GitLabClientConfigurationTest {
     }
 
     @Test
-    void retry_shouldKeepTheSettings_whenTheyUseTheDefaultRateLimitDetector() {
+    void retry_shouldKeepTheSettings_whenTheyAreSet() {
         final RetryConfiguration retry = RetryConfiguration.defaults();
 
         final GitLabClientConfiguration configuration =

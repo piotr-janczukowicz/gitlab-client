@@ -48,7 +48,7 @@ public record GitLabListSpec<T>(Set<GitLabPageRequestKind> allowedKinds, JsonTyp
      * @return the spec
      * @param <T> type of an item
      */
-    public static <T> GitLabListSpec<T> offsetOrKeyset(final JsonType<List<T>> type) {
+    public static <T> GitLabListSpec<T> offsetAndKeyset(final JsonType<List<T>> type) {
         return new GitLabListSpec<>(
                 Set.of(GitLabPageRequestKind.NONE, GitLabPageRequestKind.OFFSET, GitLabPageRequestKind.KEYSET), type);
     }
@@ -60,7 +60,7 @@ public record GitLabListSpec<T>(Set<GitLabPageRequestKind> allowedKinds, JsonTyp
      * @throws NullPointerException if {@code request} is {@code null}
      * @throws IllegalArgumentException if the endpoint does not accept this kind of request
      */
-    public void requireAllowed(final GitLabPageRequest request) {
+    public void requireSupported(final GitLabPageRequest request) {
         final GitLabPageRequestKind kind = GitLabPageRequestKind.of(requireNonNull(request, "request"));
         if (!allowedKinds.contains(kind)) {
             throw new IllegalArgumentException(

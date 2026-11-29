@@ -16,10 +16,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 class GitLabKeysetRequestTest {
 
     @Test
-    void putQueryParameters_shouldAddTheKeysetParametersInOrder_whenCreated() {
+    void addQuery_shouldAddTheKeysetParametersInOrder_whenCreated() {
         final Map<String, String> query = new LinkedHashMap<>();
 
-        GitLabKeysetRequest.of("id", "asc").putQueryParameters(query);
+        GitLabKeysetRequest.of("id", "asc").addQuery(query);
 
         assertThat(query)
                 .containsExactly(
@@ -27,13 +27,13 @@ class GitLabKeysetRequestTest {
     }
 
     @Test
-    void explicitPerPage_shouldBeEmpty_whenNoSizeIsGiven() {
-        assertThat(GitLabKeysetRequest.of("id", "desc").explicitPerPage()).isEqualTo(OptionalInt.empty());
+    void perPage_shouldBeEmpty_whenNoSizeIsGiven() {
+        assertThat(GitLabKeysetRequest.of("id", "desc").perPage()).isEqualTo(OptionalInt.empty());
     }
 
     @Test
-    void explicitPerPage_shouldBeTheSize_whenOneIsGiven() {
-        assertThat(GitLabKeysetRequest.of("id", "desc", 50).explicitPerPage()).isEqualTo(OptionalInt.of(50));
+    void perPage_shouldBeTheSize_whenOneIsGiven() {
+        assertThat(GitLabKeysetRequest.of("id", "desc", 50).perPage()).isEqualTo(OptionalInt.of(50));
     }
 
     @ParameterizedTest
@@ -61,7 +61,7 @@ class GitLabKeysetRequestTest {
         assertSoftly(softly -> {
             softly.assertThat(noOrder).isInstanceOf(NullPointerException.class);
             softly.assertThat(noSort).isInstanceOf(NullPointerException.class);
-            softly.assertThat(zero).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("perPage");
+            softly.assertThat(zero).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("pageSize");
         });
     }
 

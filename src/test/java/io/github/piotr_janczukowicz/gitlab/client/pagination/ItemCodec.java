@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** A test double of the codec for the pager tests: it reads {@code "id":N} pairs of a page body into {@link Item}s. */
 final class ItemCodec implements JsonCodec {
 
     private static final Pattern ID = Pattern.compile("\"id\"\\s*:\\s*([^,}]+)");

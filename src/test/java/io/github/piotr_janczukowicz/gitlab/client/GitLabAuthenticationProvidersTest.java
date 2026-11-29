@@ -84,7 +84,7 @@ class GitLabAuthenticationProvidersTest {
         final AuthenticationProvider provider = GitLabAuthenticationProviders.rotatingToken("ci-bot", () -> SECRET);
         final Authentication rejected = provider.authentication().orElseThrow();
 
-        final boolean isRenewable = provider.isRenewableAfterRejection(rejected);
+        final boolean isRenewable = provider.canRenew(rejected);
 
         assertThat(isRenewable).isFalse();
     }

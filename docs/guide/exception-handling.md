@@ -29,7 +29,7 @@ The type depends on the status only. Every `GitLabApiException` carries `statusC
 ## What you should handle
 
 - **Not found.** `GitLabNotFoundException` does not prove the resource is missing: GitLab answers 404 for a private
-  resource too. For a lookup of one resource, use `caller.fetchOrEmpty(...)`, which turns a 404 into an empty result.
+  resource too. For a lookup of one resource, use `caller.find(...)`, which turns a 404 into an empty result.
 - **Validation.** Read `errors()` of `GitLabValidationException` and fix the payload; retrying does not help.
 - **Rate limits that outlast the wait.** Catch `GitLabRateLimitException` and decide whether to schedule the call later.
 - **Tier.** `GitLabTierException` means the call cannot work on this instance; do not retry.

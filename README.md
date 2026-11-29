@@ -23,8 +23,7 @@ GitLab Dedicated and self-managed GitLab, with GitLab's error mapping, tier guar
   `Link` that leaves the API.
 - **Self-managed GitLab.** The flavor comes from the host, a sub-path for a relative URL root is supported, and a call can
   be rejected before it is sent when the configured tier lacks the operation.
-- **JSON.** A codec for GitLab's JSON (snake_case, unknown properties ignored, immutable collections). A library on the
-  path can add the Jackson modules of its own models by providing a `GitLabJsonModule` through the `ServiceLoader`.
+- **JSON.** A codec for GitLab's JSON (snake_case, unknown properties ignored, immutable collections).
 
 ## Install
 
@@ -51,7 +50,7 @@ try (GitLabClient client = GitLabClients.create(
 }
 ```
 
-`GitLabCaller` sends a call and decodes the answer: `fetch` returns the decoded body, `fetchOrEmpty` returns an empty
+`GitLabCaller` sends a call and decodes the answer: `fetch` returns the decoded body, `find` returns an empty
 `Optional` on a 404, and `list` returns a `GitLabPage`. A library that models GitLab's operations builds its calls and
 hands them to the caller.
 

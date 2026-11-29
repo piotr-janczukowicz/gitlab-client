@@ -59,7 +59,7 @@ class GitLabErrorMapperTest {
                             softly.assertThat(failure.getClass()).isEqualTo(GitLabApiException.class);
                             softly.assertThat(failure.statusCode()).isEqualTo(302);
                             softly.assertThat(failure).hasMessage("redirect refused");
-                            softly.assertThat(failure.rawBody()).contains("raw text");
+                            softly.assertThat(failure.body()).contains("raw text");
                             softly.assertThat(failure.headers().get("Location")).isEmpty();
                             softly.assertThat(failure.headers().get("X-Request-Id"))
                                     .contains("req-1");
@@ -91,7 +91,7 @@ class GitLabErrorMapperTest {
                                 softly.assertThat(quota.resetAt()).isEqualTo(NOW.plusSeconds(90));
                                 softly.assertThat(quota.observedAt()).isEqualTo(NOW);
                             });
-                            softly.assertThat(failure.isClientSideBlock()).isFalse();
+                            softly.assertThat(failure.isBlockedLocally()).isFalse();
                         }));
     }
 
@@ -165,7 +165,7 @@ class GitLabErrorMapperTest {
         assertThat(exception)
                 .isInstanceOfSatisfying(
                         GitLabRateLimitException.class,
-                        failure -> assertThat(failure.isClientSideBlock()).isTrue());
+                        failure -> assertThat(failure.isBlockedLocally()).isTrue());
     }
 
     @Test

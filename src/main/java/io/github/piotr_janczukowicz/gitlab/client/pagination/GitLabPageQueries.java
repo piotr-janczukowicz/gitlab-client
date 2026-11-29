@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
 
-/** Builds the query of the first page of a list. */
 final class GitLabPageQueries {
 
     private static final String PER_PAGE = "per_page";
@@ -28,7 +27,7 @@ final class GitLabPageQueries {
     static int boundPerPage(final GitLabPageRequest request, final PaginationConfiguration configuration) {
         requireNonNull(request, "request");
         requireNonNull(configuration, "configuration");
-        final OptionalInt explicit = request.explicitPerPage();
+        final OptionalInt explicit = request.perPage();
         return PageQueries.boundPerPage(
                 explicit.isPresent() ? explicit.getAsInt() : null, configuration, PaginationConfiguration.MAX_PER_PAGE);
     }
@@ -44,7 +43,7 @@ final class GitLabPageQueries {
         requireNonNull(request, "request");
         requireNonNull(baseQuery, "baseQuery");
         final Map<String, String> parameters = new LinkedHashMap<>();
-        request.putQueryParameters(parameters);
+        request.addQuery(parameters);
         if (!(request instanceof GitLabNoneRequest)) {
             parameters.put(PER_PAGE, String.valueOf(perPage));
         }

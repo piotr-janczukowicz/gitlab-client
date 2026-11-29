@@ -681,7 +681,7 @@ class GitLabPagersTest {
                         AuthenticationProviders.bearer("token"),
                         "gitlab-test/1.0",
                         configuration,
-                        (transport, retry) -> transport)
+                        (transport, retry, detector) -> transport)
                 .build();
     }
 

@@ -212,7 +212,7 @@ class GitLabErrorsTest {
 
         assertSoftly(softly -> {
             softly.assertThat(exception).hasMessage("GitLab API request failed with HTTP 502");
-            softly.assertThat(exception.rawBody()).contains(body);
+            softly.assertThat(exception.body()).contains(body);
         });
     }
 
@@ -226,7 +226,7 @@ class GitLabErrorsTest {
 
         assertSoftly(softly -> {
             softly.assertThat(exception).hasMessage("GitLab API request failed with HTTP 500");
-            softly.assertThat(exception.rawBody().orElseThrow().length())
+            softly.assertThat(exception.body().orElseThrow().length())
                     .isLessThanOrEqualTo(HttpErrorBodies.MAX_RAW_BODY_CHARS);
         });
     }
@@ -239,7 +239,7 @@ class GitLabErrorsTest {
 
         assertSoftly(softly -> {
             softly.assertThat(exception).hasMessage("GitLab API request failed with HTTP 500");
-            softly.assertThat(exception.rawBody()).isEmpty();
+            softly.assertThat(exception.body()).isEmpty();
         });
     }
 
@@ -256,7 +256,7 @@ class GitLabErrorsTest {
             softly.assertThat(exception.method()).contains(HttpMethod.DELETE);
             softly.assertThat(exception.uri()).contains(URI_OF_CALL);
             softly.assertThat(exception.headers().get("X-Request-Id")).contains("req-1");
-            softly.assertThat(exception.rawBody()).contains("{\"message\":\"404 Project Not Found\"}");
+            softly.assertThat(exception.body()).contains("{\"message\":\"404 Project Not Found\"}");
         });
     }
 

@@ -52,7 +52,7 @@ public final class GitLabClients {
         requireNonNull(auth, "auth");
         HttpUserAgents.requireValid(userAgent);
         requireNonNull(configuration, CONFIGURATION_PARAMETER);
-        final HttpTransport okHttp = HttpTransports.okHttp(configuration.transport());
+        final HttpTransport okHttp = HttpTransports.create(configuration.transport());
         return ClientStacks.assemble(okHttp, auth, userAgent, configuration, RetryingHttpTransport::new)
                 .build();
     }

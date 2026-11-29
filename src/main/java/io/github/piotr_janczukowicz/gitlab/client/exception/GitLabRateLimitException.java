@@ -89,7 +89,7 @@ public final class GitLabRateLimitException extends GitLabApiException {
      * @return {@code true} if the response behind this exception was replayed by the client, {@code false} if GitLab
      *     sent it
      */
-    public boolean isClientSideBlock() {
+    public boolean isBlockedLocally() {
         return RateLimitGateHeaders.isPresent(headers());
     }
 }

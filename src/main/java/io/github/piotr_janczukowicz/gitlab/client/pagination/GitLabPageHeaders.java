@@ -5,7 +5,6 @@ import io.github.piotr_janczukowicz.http.HttpResponse;
 import java.util.OptionalInt;
 import org.jspecify.annotations.Nullable;
 
-/** Reads the pagination headers of a response; GitLab leaves some of them out. */
 final class GitLabPageHeaders {
 
     private GitLabPageHeaders() {

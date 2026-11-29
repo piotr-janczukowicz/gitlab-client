@@ -49,8 +49,8 @@ class ClientStacksRateLimitTest {
                         AuthenticationProviders.bearer("token"),
                         "gitlab-test/1.0",
                         GitLabClientConfiguration.builder().baseUri(BASE).build(),
-                        (transport, retry) -> {
-                            installed.set(retry.rateLimitDetector());
+                        (transport, retry, detector) -> {
+                            installed.set(detector);
                             return transport;
                         })
                 .build();
@@ -278,8 +278,11 @@ class ClientStacksRateLimitTest {
                         AuthenticationProviders.bearer("token"),
                         "gitlab-test/1.0",
                         configuration,
-                        (transport, retry) -> TestRetryingTransports.create(
-                                transport, retry, TestRetryingTransports.recordingAndAdvancing(sleeps, clock), clock))
+                        (transport, retry, detector) -> ClientStacks.retrying(
+                                transport,
+                                retry,
+                                TestRetryingTransports.recordingAndAdvancing(sleeps, clock)::sleep,
+                                clock))
                 .build();
     }
 

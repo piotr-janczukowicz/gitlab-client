@@ -82,7 +82,6 @@ public final class DefaultGitLabClient extends HttpClient implements GitLabClien
         return pagination;
     }
 
-    /** Builder of a {@link DefaultGitLabClient}. */
     public static final class Builder {
 
         private final HttpTransport transport;

@@ -9,14 +9,10 @@ import java.net.URI;
  * description does not mark operations that only one offering has.
  */
 public enum GitLabFlavor {
-
-    /** GitLab.com, the hosted service at {@code gitlab.com}. */
     GITLAB_COM,
 
-    /** GitLab Dedicated, a single-tenant instance that GitLab runs for one customer. */
     DEDICATED,
 
-    /** GitLab Self-Managed, an instance that the customer runs. */
     SELF_MANAGED;
 
     private static final String GITLAB_COM_HOST = "gitlab.com";

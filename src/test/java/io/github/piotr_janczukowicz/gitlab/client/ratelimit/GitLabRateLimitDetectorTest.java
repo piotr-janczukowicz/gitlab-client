@@ -143,7 +143,7 @@ class GitLabRateLimitDetectorTest {
         final HttpResponse response = response(200, "RateLimit-Remaining", "0", "RateLimit-Reset", RESET_IN_THIRTY);
 
         final Optional<RateLimitSignal> signal =
-                DETECTOR.detectExhaustion(response, request(HttpMethod.GET, "/projects"), CLOCK);
+                DETECTOR.detectSpent(response, request(HttpMethod.GET, "/projects"), CLOCK);
 
         assertThat(signal).contains(new RateLimitSignal(null, NOW.plusSeconds(30), null));
     }
@@ -154,7 +154,7 @@ class GitLabRateLimitDetectorTest {
         final HttpResponse response = response(status, "RateLimit-Remaining", "0", "RateLimit-Reset", RESET_IN_THIRTY);
 
         final Optional<RateLimitSignal> signal =
-                DETECTOR.detectExhaustion(response, request(HttpMethod.GET, "/projects"), CLOCK);
+                DETECTOR.detectSpent(response, request(HttpMethod.GET, "/projects"), CLOCK);
 
         assertThat(signal).isPresent();
     }
@@ -165,7 +165,7 @@ class GitLabRateLimitDetectorTest {
         final HttpResponse response = response(status, "RateLimit-Remaining", "0", "RateLimit-Reset", RESET_IN_THIRTY);
 
         final Optional<RateLimitSignal> signal =
-                DETECTOR.detectExhaustion(response, request(HttpMethod.GET, "/projects"), CLOCK);
+                DETECTOR.detectSpent(response, request(HttpMethod.GET, "/projects"), CLOCK);
 
         assertThat(signal).isEmpty();
     }
@@ -175,7 +175,7 @@ class GitLabRateLimitDetectorTest {
         final HttpResponse response = response(200, "RateLimit-Remaining", "5", "RateLimit-Reset", RESET_IN_THIRTY);
 
         final Optional<RateLimitSignal> signal =
-                DETECTOR.detectExhaustion(response, request(HttpMethod.GET, "/projects"), CLOCK);
+                DETECTOR.detectSpent(response, request(HttpMethod.GET, "/projects"), CLOCK);
 
         assertThat(signal).isEmpty();
     }
@@ -187,8 +187,8 @@ class GitLabRateLimitDetectorTest {
         final HttpResponse missing = response(200, "RateLimit-Remaining", "0");
         final HttpRequest request = request(HttpMethod.GET, "/projects");
 
-        final Optional<RateLimitSignal> afterPassed = DETECTOR.detectExhaustion(passed, request, CLOCK);
-        final Optional<RateLimitSignal> afterMissing = DETECTOR.detectExhaustion(missing, request, CLOCK);
+        final Optional<RateLimitSignal> afterPassed = DETECTOR.detectSpent(passed, request, CLOCK);
+        final Optional<RateLimitSignal> afterMissing = DETECTOR.detectSpent(missing, request, CLOCK);
 
         assertSoftly(softly -> {
             softly.assertThat(afterPassed).isEmpty();
@@ -210,7 +210,7 @@ class GitLabRateLimitDetectorTest {
                 HttpBody.absent());
 
         final Optional<RateLimitSignal> signal =
-                DETECTOR.detectExhaustion(response, request(HttpMethod.GET, "/projects"), CLOCK);
+                DETECTOR.detectSpent(response, request(HttpMethod.GET, "/projects"), CLOCK);
 
         assertThat(signal).isEmpty();
     }

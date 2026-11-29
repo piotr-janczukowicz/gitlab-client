@@ -7,7 +7,6 @@ import java.util.OptionalInt;
 import java.util.OptionalLong;
 import org.jspecify.annotations.Nullable;
 
-/** Reads the numbers of GitLab's rate-limit headers, which are plain whole numbers. */
 final class GitLabRateLimitHeaders {
 
     private GitLabRateLimitHeaders() {
