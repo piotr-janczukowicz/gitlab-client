@@ -61,7 +61,7 @@ class GitLabKeysetRequestTest {
         assertSoftly(softly -> {
             softly.assertThat(noOrder).isInstanceOf(NullPointerException.class);
             softly.assertThat(noSort).isInstanceOf(NullPointerException.class);
-            softly.assertThat(zero).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("perPage");
+            softly.assertThat(zero).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("pageSize");
         });
     }
 

@@ -31,7 +31,7 @@ public record GitLabKeysetRequest(
         if (!SORTS.contains(sort)) {
             throw new IllegalArgumentException("sort must be asc or desc");
         }
-        requireAtLeast(pageSize, 1, "perPage");
+        requireAtLeast(pageSize, 1, "pageSize");
     }
 
     /**

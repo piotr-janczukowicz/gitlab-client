@@ -72,7 +72,7 @@ class GitLabOffsetRequestTest {
     void constructor_shouldRefuse_whenThePageSizeIsBelowOne(final int perPage) {
         final Throwable thrown = catchThrowable(() -> GitLabOffsetRequest.of(1, perPage));
 
-        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("perPage");
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("pageSize");
     }
 
     @Test

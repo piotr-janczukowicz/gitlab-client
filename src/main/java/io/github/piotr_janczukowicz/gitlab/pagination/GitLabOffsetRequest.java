@@ -21,7 +21,7 @@ public record GitLabOffsetRequest(int page, @Nullable Integer pageSize) implemen
 
     public GitLabOffsetRequest {
         requireAtLeast(page, 1, PAGE_PARAM);
-        requireAtLeast(pageSize, 1, "perPage");
+        requireAtLeast(pageSize, 1, "pageSize");
     }
 
     /**
