@@ -25,7 +25,6 @@ import org.jspecify.annotations.Nullable;
  */
 public final class GitLabClientConfiguration {
 
-    /** The instance root that a configuration targets unless it is told otherwise: gitlab.com. */
     public static final URI DEFAULT_BASE_URI = URI.create("https://gitlab.com");
 
     private static final String GITLAB_COM_TIER_MESSAGE =
@@ -187,7 +186,6 @@ public final class GitLabClientConfiguration {
         return pagination;
     }
 
-    /** Builder of a {@link GitLabClientConfiguration}. */
     public static final class Builder {
 
         private URI baseUri = DEFAULT_BASE_URI;

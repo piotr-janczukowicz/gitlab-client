@@ -22,7 +22,6 @@ import java.util.Map;
  */
 public abstract class GitLabResourceApi extends HttpResourceApi {
 
-    /** Sends the calls of this API and reads the answers. */
     protected final GitLabCaller caller;
 
     /**

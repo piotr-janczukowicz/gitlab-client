@@ -46,7 +46,6 @@ public sealed interface GitLabClient extends HttpClientExecutor, AutoCloseable p
      */
     PaginationConfiguration pagination();
 
-    /** Releases the transport. A closed client cannot be used again. */
     @Override
     void close();
 }

@@ -183,8 +183,6 @@ class GitLabTierGuardTest {
     private static final class Annotated {
 
         @RequiresTier(GitLabTier.PREMIUM)
-        void premiumOperation() {
-            // Carries the annotation only.
-        }
+        void premiumOperation() {}
     }
 }

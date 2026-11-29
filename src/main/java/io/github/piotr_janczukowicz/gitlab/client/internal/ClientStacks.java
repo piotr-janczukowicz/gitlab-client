@@ -86,7 +86,6 @@ public final class ClientStacks {
         }
     }
 
-    /** Wraps a transport in a retry layer. */
     @FunctionalInterface
     public interface RetryLayer {
 

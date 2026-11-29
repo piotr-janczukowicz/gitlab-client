@@ -3,7 +3,6 @@ package io.github.piotr_janczukowicz.gitlab.json;
 import io.github.piotr_janczukowicz.json.JsonCodec;
 import io.github.piotr_janczukowicz.json.jackson.JacksonJsonCodec;
 
-/** The {@link JsonCodec} for GitLab payloads. */
 public final class GitLabJsonCodecs {
 
     private static final JsonCodec DEFAULTS = new JacksonJsonCodec(GitLabJsonMappers.defaults());

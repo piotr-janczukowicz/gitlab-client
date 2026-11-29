@@ -35,8 +35,6 @@ import org.jspecify.annotations.Nullable;
  * </ul>
  */
 public enum GitLabRateLimitDetector implements RateLimitDetector {
-
-    /** The only instance. */
     INSTANCE;
 
     private static final String RESPONSE_PARAMETER = "response";

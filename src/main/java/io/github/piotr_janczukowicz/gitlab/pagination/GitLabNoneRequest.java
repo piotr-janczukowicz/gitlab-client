@@ -3,7 +3,6 @@ package io.github.piotr_janczukowicz.gitlab.pagination;
 import java.util.Map;
 import java.util.OptionalInt;
 
-/** A request that adds no pagination parameter. */
 public record GitLabNoneRequest() implements GitLabPageRequest {
 
     @Override

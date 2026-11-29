@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
 
-/** Builds the query of the first page of a list. */
 final class GitLabPageQueries {
 
     private static final String PER_PAGE = "per_page";

@@ -16,7 +16,6 @@ import org.jspecify.annotations.Nullable;
  */
 public record GitLabOffsetRequest(int page, @Nullable Integer pageSize) implements GitLabPageRequest {
 
-    /** Name of the query parameter that holds the page number. */
     public static final String PAGE_PARAM = "page";
 
     public GitLabOffsetRequest {

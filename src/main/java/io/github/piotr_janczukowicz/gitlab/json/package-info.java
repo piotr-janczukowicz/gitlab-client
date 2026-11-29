@@ -1,4 +1,3 @@
-/** JSON mapping of GitLab payloads. */
 @NullMarked
 package io.github.piotr_janczukowicz.gitlab.json;
 
