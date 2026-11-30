@@ -84,7 +84,7 @@ class GitLabCallerGraphqlIntegrationTest {
     }
 
     @Test
-    void send_shouldRefuseTheCall_whenGraphqlTargetIsAnotherHost() throws IOException {
+    void send_shouldRefuseTheCall_whenGraphqlTargetIsAnotherHost() {
         HTTP.stub(POST, "/api/graphql", json(ANSWER));
         final URI foreignUri = URI.create("http://127.0.0.2:" + HTTP.baseUri().getPort() + "/api/graphql");
         final HttpCall foreign = HttpCall.of(POST, foreignUri);
