@@ -4,45 +4,53 @@ import static io.github.piotr_janczukowicz.http.HttpHeaderNames.ACCEPT;
 import static io.github.piotr_janczukowicz.http.HttpHeaderNames.USER_AGENT;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
+import io.github.piotr_janczukowicz.gitlab.GitLabHeaders;
 import io.github.piotr_janczukowicz.gitlab.client.GitLabClient;
 import io.github.piotr_janczukowicz.gitlab.client.GitLabClientConfiguration;
 import io.github.piotr_janczukowicz.gitlab.client.GitLabFlavor;
 import io.github.piotr_janczukowicz.gitlab.client.GitLabTier;
+import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitListener;
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitSnapshot;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.HttpUserAgents;
 import io.github.piotr_janczukowicz.http.client.HttpClient;
-import io.github.piotr_janczukowicz.http.client.HttpClientConfiguration;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProvider;
+import io.github.piotr_janczukowicz.http.client.internal.ClientBuilds;
+import io.github.piotr_janczukowicz.http.client.internal.RateLimitTracker;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
-import io.github.piotr_janczukowicz.http.uri.HttpUris;
 import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
 import java.time.Clock;
+import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The {@link GitLabClient} over a {@link HttpClient}: it resolves request paths against the API root of the instance
- * and sends {@code Accept} and {@code User-Agent} with every request. Create it through
- * {@link io.github.piotr_janczukowicz.gitlab.client.GitLabClients}; this type is not part of the supported API.
+ * The {@link GitLabClient} over a {@link HttpClient}: it resolves request paths against the API root of the instance,
+ * lets a {@code POST} reach the GraphQL endpoint of the same instance, and sends {@code Accept} and {@code User-Agent}
+ * with every request. Create it through {@link io.github.piotr_janczukowicz.gitlab.client.GitLabClients}; this type is
+ * not part of the supported API.
  */
 public final class DefaultGitLabClient extends HttpClient implements GitLabClient {
 
-    private static final String JSON = "application/json";
+    private static final String DEFAULT_ACCEPT = "application/json";
 
     private final PaginationConfiguration pagination;
     private final GitLabFlavor flavor;
     private final @Nullable GitLabTier tier;
-    private final GitLabRateLimitTracker rateLimits;
+    private final RateLimitTracker<GitLabRateLimitSnapshot> rateLimits;
+    private final boolean jobTokenCredential;
 
     private DefaultGitLabClient(
             final HttpClient.Builder http,
             final GitLabClientConfiguration configuration,
-            final GitLabRateLimitTracker rateLimits) {
+            final GitLabFlavor flavor,
+            final RateLimitTracker<GitLabRateLimitSnapshot> rateLimits,
+            final boolean jobTokenCredential) {
         super(http);
+        this.jobTokenCredential = jobTokenCredential;
         this.rateLimits = rateLimits;
         this.pagination = configuration.pagination();
-        this.flavor = configuration.flavor().orElseGet(() -> GitLabFlavor.of(configuration.baseUri()));
+        this.flavor = flavor;
         this.tier = configuration.tier().orElse(null);
     }
 
@@ -62,6 +70,16 @@ public final class DefaultGitLabClient extends HttpClient implements GitLabClien
         return new Builder(transport, configuration, auth);
     }
 
+    /**
+     * Whether the credentials of a client are a CI/CD job token, which GitLab accepts for specific REST endpoints only.
+     *
+     * @param client the client to inspect
+     * @return {@code true} if its requests carry the {@code JOB-TOKEN} header
+     */
+    public static boolean usesJobToken(final GitLabClient client) {
+        return ((DefaultGitLabClient) client).jobTokenCredential;
+    }
+
     @Override
     public GitLabFlavor flavor() {
         return flavor;
@@ -78,16 +96,28 @@ public final class DefaultGitLabClient extends HttpClient implements GitLabClien
     }
 
     @Override
+    public Optional<GitLabRateLimitSnapshot> lastRateLimit(final String name) {
+        return rateLimits.last(name);
+    }
+
+    @Override
+    public Map<String, GitLabRateLimitSnapshot> lastRateLimits() {
+        return rateLimits.all();
+    }
+
+    @Override
     public PaginationConfiguration pagination() {
         return pagination;
     }
 
+    /** Builds a {@link DefaultGitLabClient} over a transport stack, with the settings of a configuration. */
     public static final class Builder {
 
         private final HttpTransport transport;
         private final GitLabClientConfiguration configuration;
         private final AuthenticationProvider auth;
         private @Nullable String userAgent;
+        private Clock clock = Clock.systemUTC();
 
         private Builder(
                 final HttpTransport transport,
@@ -116,42 +146,67 @@ public final class DefaultGitLabClient extends HttpClient implements GitLabClien
          *
          * @return the client
          * @throws NullPointerException if no user agent was set
-         * @throws IllegalArgumentException if the default headers set {@code User-Agent}
          * @throws IllegalStateException if the base URI is plain {@code http} to a remote host and that is not allowed
          */
         public DefaultGitLabClient build() {
-            try {
-                final String agent = requireNonNull(userAgent, "userAgent");
-                requireNoUserAgentDefault();
-                HttpUris.requireSecureOrAllowed(configuration.baseUri(), "GitLab", configuration.allowInsecureHttp());
-                final HttpClientConfiguration http = new HttpClientConfiguration(
-                        GitLabApiBase.of(configuration.baseUri()).apiUri(), headers(agent));
-                final Clock clock = Clock.systemUTC();
-                final GitLabRateLimitTracker rateLimits =
-                        new GitLabRateLimitTracker(configuration.rateLimitListener(), clock);
-                final HttpClient.Builder builder = HttpClient.builder(transport, http)
-                        .auth(auth)
-                        .errorMapper(new GitLabErrorMapper(clock))
-                        .responseHeadersObserver(rateLimits::observe);
-                if (configuration.callObserver() != null) {
-                    builder.callObserver(configuration.callObserver());
-                }
-                return new DefaultGitLabClient(builder, configuration, rateLimits);
-            } catch (final RuntimeException failed) {
-                transport.close();
-                throw failed;
-            }
+            final GitLabApiBase apiBase = GitLabApiBase.of(configuration.baseUri());
+            final GitLabFlavor flavor = configuration.flavor().orElseGet(apiBase::impliedFlavor);
+            return ClientBuilds.build(
+                    transport,
+                    "GitLab",
+                    configuration.baseUri(),
+                    configuration.allowInsecureHttp(),
+                    userAgent,
+                    () -> describe(flavor),
+                    agent -> construct(agent, apiBase, flavor));
         }
 
-        private void requireNoUserAgentDefault() {
-            if (configuration.defaultHeaders().get(USER_AGENT).isPresent()) {
-                throw new IllegalArgumentException(
-                        "defaultHeaders must not set " + USER_AGENT + ": it is an argument of the client");
-            }
+        /**
+         * Clock that stamps the rate-limit quota of each response, see {@link GitLabClient#lastRateLimit()}. Defaults
+         * to {@link Clock#systemUTC()}.
+         *
+         * @param clock clock that stamps each observed quota
+         * @return this builder
+         * @throws NullPointerException if {@code clock} is {@code null}
+         */
+        Builder clock(final Clock clock) {
+            this.clock = requireNonNull(clock, "clock");
+            return this;
+        }
+
+        private String describe(final GitLabFlavor flavor) {
+            return "flavor " + flavor + ", tier "
+                    + configuration.tier().map(GitLabTier::toString).orElse("none");
+        }
+
+        private DefaultGitLabClient construct(
+                final String agent, final GitLabApiBase apiBase, final GitLabFlavor flavor) {
+            final GitLabRateLimitListener listener = configuration.rateLimitListener();
+            final RateLimitTracker<GitLabRateLimitSnapshot> rateLimits = new RateLimitTracker<>(
+                    GitLabRateLimitReading.INSTANCE,
+                    GitLabRateLimitReading::read,
+                    clock,
+                    listener == null ? null : listener::onRateLimit);
+            final HttpClient.Builder http = ClientBuilds.http(
+                    transport,
+                    apiBase.apiUri(),
+                    headers(agent),
+                    apiBase.originGuard(),
+                    new GitLabErrorMapper(clock),
+                    auth,
+                    GitLabCredentialHeaders.NAMES,
+                    rateLimits::observe,
+                    configuration.callObserver());
+            return new DefaultGitLabClient(
+                    http,
+                    configuration,
+                    flavor,
+                    rateLimits,
+                    GitLabHeaders.JOB_TOKEN.equalsIgnoreCase(auth.credentialHeaderName()));
         }
 
         private HttpHeaders headers(final String agent) {
-            return HttpHeaders.of(ACCEPT, JSON, USER_AGENT, agent).merge(configuration.defaultHeaders());
+            return HttpHeaders.of(ACCEPT, DEFAULT_ACCEPT, USER_AGENT, agent).merge(configuration.defaultHeaders());
         }
     }
 }

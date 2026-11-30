@@ -1,6 +1,5 @@
 package io.github.piotr_janczukowicz.gitlab.client.internal;
 
-import static io.github.piotr_janczukowicz.http.HttpHeaderNames.LOCATION;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.gitlab.client.exception.GitLabApiException;
@@ -41,7 +40,6 @@ final class GitLabErrorMapper implements HttpErrorMapper {
             final @Nullable String rawBody,
             final @Nullable HttpMethod method,
             final URI uri) {
-        return new GitLabApiException(
-                response.statusCode(), message, rawBody, response.headers().without(LOCATION), method, uri);
+        return new GitLabApiException(response.statusCode(), message, rawBody, response.headers(), method, uri);
     }
 }

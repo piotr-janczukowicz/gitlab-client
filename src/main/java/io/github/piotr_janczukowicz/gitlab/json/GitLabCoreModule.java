@@ -1,6 +1,6 @@
 package io.github.piotr_janczukowicz.gitlab.json;
 
-import io.github.piotr_janczukowicz.gitlab.GitLabErrorBody;
+import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabErrorBody;
 import tools.jackson.databind.module.SimpleModule;
 
 final class GitLabCoreModule {

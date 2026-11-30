@@ -1,15 +1,15 @@
 package io.github.piotr_janczukowicz.gitlab.client.internal;
 
-import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
-
+import io.github.piotr_janczukowicz.gitlab.client.GitLabFlavor;
+import io.github.piotr_janczukowicz.http.client.internal.HttpOriginGuard;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
 import java.net.URI;
-import java.util.Locale;
 import java.util.Set;
 
 /**
- * Where the REST API of a GitLab instance lives: the instance root plus {@code api/v4}. The root keeps its sub-path, so
- * an instance served under a relative URL root such as {@code https://example.com/gitlab} has its API at
+ * Where the APIs of a GitLab instance live: the REST API at the instance root plus {@code api/v4}, and the GraphQL
+ * endpoint at the instance root plus {@code api/graphql}. The root keeps its sub-path, so an instance served under a
+ * relative URL root such as {@code https://example.com/gitlab} has its API at
  * {@code https://example.com/gitlab/api/v4/}.
  *
  * <p>The API path {@code /api/v4} is documented (<a href="https://docs.gitlab.com/api/rest/">REST API</a>, section
@@ -19,45 +19,61 @@ import java.util.Set;
  * not been tried against a live instance that runs under a relative URL root. Of those clients, only the Go client also
  * accepts a root that already ends in {@code /api/v4} without repeating it, as this class does.
  *
- * <p>The constructor refuses a root that is not an absolute {@code http} or {@code https} URI with a host that Java can
- * parse (a name with an underscore is not one), or that carries user info, a query or a fragment, with an
+ * <p>{@link #of(URI)} refuses a root that is not an absolute {@code http} or {@code https} URI with a host that Java
+ * can parse (a name with an underscore is not one), or that carries user info, a query or a fragment, with an
  * {@link IllegalArgumentException} that names the URI without them; {@code null} is a {@link NullPointerException}.
- *
- * @param instanceRoot root URI of the instance; a root that already ends in {@code /api/v4} is accepted and not
- *     extended again
  */
-public record GitLabApiBase(URI instanceRoot) {
+// S1075: these paths are fixed parts of GitLab's API, not deployment settings; an instance
+// cannot serve them anywhere else, so a configurable parameter would only allow wrong values.
+@SuppressWarnings("java:S1075")
+public final class GitLabApiBase {
 
-    private static final Set<String> SCHEMES = Set.of("http", "https");
+    private static final String GITLAB_API_HOST = "gitlab.com";
     private static final String API_ROOT = "/api/v4";
+    private static final String GRAPHQL_PATH = "/api/graphql";
 
-    public GitLabApiBase {
-        requireNonNull(instanceRoot, "instanceRoot");
-        final String scheme =
-                instanceRoot.getScheme() == null ? "" : instanceRoot.getScheme().toLowerCase(Locale.ROOT);
-        if (!SCHEMES.contains(scheme) || instanceRoot.getRawAuthority() == null || instanceRoot.getHost() == null) {
-            throw new IllegalArgumentException("instanceRoot must be an absolute http or https URI with a host: "
-                    + HttpUris.describeSafe(instanceRoot));
-        }
-        if (instanceRoot.getRawUserInfo() != null
-                || instanceRoot.getRawQuery() != null
-                || instanceRoot.getRawFragment() != null) {
-            throw new IllegalArgumentException("instanceRoot must not carry user info, a query or a fragment: "
-                    + HttpUris.describeSafe(instanceRoot));
-        }
+    private final URI uri;
+
+    private GitLabApiBase(final URI uri) {
+        HttpUris.withTrailingSlash(uri, "baseUri");
+        this.uri = uri;
     }
 
     /**
      * Creates the base of an instance.
      *
-     * @param instanceRoot root URI of the instance
+     * @param uri root URI of the instance
      * @return the base
-     * @throws NullPointerException if {@code instanceRoot} is {@code null}
-     * @throws IllegalArgumentException if {@code instanceRoot} is not an acceptable root, see
-     *     {@link #GitLabApiBase(URI)}
+     * @throws NullPointerException if {@code uri} is {@code null}
+     * @throws IllegalArgumentException if {@code uri} is not an acceptable root, see {@link GitLabApiBase}
      */
-    public static GitLabApiBase of(final URI instanceRoot) {
-        return new GitLabApiBase(instanceRoot);
+    public static GitLabApiBase of(final URI uri) {
+        return new GitLabApiBase(uri);
+    }
+
+    /**
+     * The URI of the GraphQL endpoint, a sibling of the REST API below the same instance root.
+     *
+     * @return the instance root, its sub-path kept, followed by {@code /api/graphql}, with no trailing slash; the same
+     *     URI whether or not the root already ended in {@code /api/v4}
+     */
+    public URI graphqlUri() {
+        final String path = withoutTrailingSlashes(uri.getRawPath());
+        final String root = path.endsWith(API_ROOT) ? path.substring(0, path.length() - API_ROOT.length()) : path;
+        return URI.create(uri.getScheme() + "://" + uri.getRawAuthority() + root + GRAPHQL_PATH);
+    }
+
+    /**
+     * The flavor that the instance root implies. Only the host {@code gitlab.com}, compared without regard to case, is
+     * {@link GitLabFlavor#GITLAB_COM}; any other host is {@link GitLabFlavor#SELF_MANAGED}.
+     * {@link GitLabFlavor#DEDICATED} is never inferred, because GitLab documents no host name pattern for it and
+     * Dedicated instances can use a custom domain (<a href="https://docs.gitlab.com/administration/dedicated/">GitLab
+     * Dedicated</a>).
+     *
+     * @return the implied flavor
+     */
+    public GitLabFlavor impliedFlavor() {
+        return GITLAB_API_HOST.equalsIgnoreCase(uri.getHost()) ? GitLabFlavor.GITLAB_COM : GitLabFlavor.SELF_MANAGED;
     }
 
     /**
@@ -66,10 +82,20 @@ public record GitLabApiBase(URI instanceRoot) {
      * @return the instance root, its sub-path kept, followed by {@code /api/v4/}; the same URI whether or not the root
      *     already ended in {@code /api/v4}
      */
-    public URI apiUri() {
-        final String path = withoutTrailingSlashes(instanceRoot.getRawPath());
+    URI apiUri() {
+        final String path = withoutTrailingSlashes(uri.getRawPath());
         final String apiPath = path.endsWith(API_ROOT) ? path : path + API_ROOT;
-        return URI.create(instanceRoot.getScheme() + "://" + instanceRoot.getRawAuthority() + apiPath + "/");
+        return URI.create(uri.getScheme() + "://" + uri.getRawAuthority() + apiPath + "/");
+    }
+
+    /**
+     * The origin guard of a client of this instance: it accepts what {@link HttpOriginGuard} accepts under
+     * {@link #apiUri()}, and additionally a {@code POST} to {@link #graphqlUri()}, which lies outside that path.
+     *
+     * @return the guard
+     */
+    HttpOriginGuard originGuard() {
+        return new HttpOriginGuard(apiUri(), Set.of(graphqlUri()));
     }
 
     private static String withoutTrailingSlashes(final String path) {

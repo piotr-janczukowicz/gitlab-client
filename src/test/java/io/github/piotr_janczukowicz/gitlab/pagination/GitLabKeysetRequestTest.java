@@ -5,9 +5,6 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.OptionalInt;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -16,24 +13,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 class GitLabKeysetRequestTest {
 
     @Test
-    void addQuery_shouldAddTheKeysetParametersInOrder_whenCreated() {
-        final Map<String, String> query = new LinkedHashMap<>();
-
-        GitLabKeysetRequest.of("id", "asc").addQuery(query);
-
-        assertThat(query)
-                .containsExactly(
-                        Map.entry("pagination", "keyset"), Map.entry("order_by", "id"), Map.entry("sort", "asc"));
+    void pageSize_shouldBeNull_whenNoSizeIsGiven() {
+        assertThat(GitLabKeysetRequest.of("id", "desc").pageSize()).isNull();
     }
 
     @Test
-    void perPage_shouldBeEmpty_whenNoSizeIsGiven() {
-        assertThat(GitLabKeysetRequest.of("id", "desc").perPage()).isEqualTo(OptionalInt.empty());
-    }
-
-    @Test
-    void perPage_shouldBeTheSize_whenOneIsGiven() {
-        assertThat(GitLabKeysetRequest.of("id", "desc", 50).perPage()).isEqualTo(OptionalInt.of(50));
+    void pageSize_shouldBeTheSize_whenOneIsGiven() {
+        assertThat(GitLabKeysetRequest.of("id", "desc", 50).pageSize()).isEqualTo(50);
     }
 
     @ParameterizedTest

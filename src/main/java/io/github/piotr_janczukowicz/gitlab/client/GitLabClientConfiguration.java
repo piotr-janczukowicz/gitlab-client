@@ -4,9 +4,12 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireAtLeast;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabApiBase;
+import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabCredentialHeaders;
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitListener;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.client.HttpCallObserver;
+import io.github.piotr_janczukowicz.http.client.internal.ClientSettings;
+import io.github.piotr_janczukowicz.http.client.internal.RateLimitSettings;
 import io.github.piotr_janczukowicz.http.transport.ConditionalCacheConfiguration;
 import io.github.piotr_janczukowicz.http.transport.HttpTransportConfiguration;
 import io.github.piotr_janczukowicz.http.transport.RetryConfiguration;
@@ -21,11 +24,19 @@ import org.jspecify.annotations.Nullable;
  * do, and the flavor and tier of the instance. Build one with {@link #builder()}; {@link #defaults()} targets
  * gitlab.com.
  *
+ * <p>Defaults: up to 100 requests in flight and 60 seconds of waiting for a slot ({@link #transport()}); the retry of
+ * {@link RetryConfiguration#defaults()}; a conditional cache of 64 responses, at most 1 MiB per body and 4 MiB of
+ * bodies in all; no pause between mutations.
+ *
  * <p>An instance is immutable.
  */
 public final class GitLabClientConfiguration {
 
+    /** The root of gitlab.com, the instance a configuration targets unless it names another. */
     public static final URI DEFAULT_BASE_URI = URI.create("https://gitlab.com");
+
+    private static final String CREDENTIAL_HEADER_REASON =
+            "the credentials come from the authentication provider, such as GitLabAuthenticationProviders.personalToken";
 
     private static final String GITLAB_COM_TIER_MESSAGE =
             "a tier cannot be set for gitlab.com: a gitlab.com subscription belongs to a top-level group, so one token "
@@ -79,7 +90,7 @@ public final class GitLabClientConfiguration {
     }
 
     /**
-     * Root URI of the instance, without {@code /api/v4}, which the client adds.
+     * Root URI of the instance. A trailing {@code /api/v4} is accepted and not repeated.
      *
      * @return the instance root
      */
@@ -186,6 +197,7 @@ public final class GitLabClientConfiguration {
         return pagination;
     }
 
+    /** Collects the settings of a {@link GitLabClientConfiguration}; {@link #build()} checks them. */
     public static final class Builder {
 
         private URI baseUri = DEFAULT_BASE_URI;
@@ -206,7 +218,7 @@ public final class GitLabClientConfiguration {
         /**
          * Root URI of the instance, such as {@code https://gitlab.com} or {@code https://example.com/gitlab}.
          *
-         * @param baseUri the instance root; the client adds {@code /api/v4}
+         * @param baseUri the instance root; a trailing {@code /api/v4} is accepted and not repeated
          * @return this builder
          * @throws NullPointerException if {@code baseUri} is {@code null}
          */
@@ -218,7 +230,9 @@ public final class GitLabClientConfiguration {
         /**
          * Headers to send with every request.
          *
-         * @param defaultHeaders the headers; they must not set {@code User-Agent}, which is a client argument
+         * @param defaultHeaders the headers; they must not set {@code User-Agent}, which is a client argument, nor
+         *     {@code Authorization}, {@code PRIVATE-TOKEN} or {@code JOB-TOKEN}, which
+         *     {@link GitLabAuthenticationProviders} send
          * @return this builder
          * @throws NullPointerException if {@code defaultHeaders} is {@code null}
          */
@@ -240,7 +254,8 @@ public final class GitLabClientConfiguration {
         }
 
         /**
-         * How a failed request is retried.
+         * How a failed request is retried. Rate-limited responses are always retried and rate limits are always
+         * coordinated across calls.
          *
          * @param retry the settings
          * @return this builder
@@ -349,20 +364,27 @@ public final class GitLabClientConfiguration {
          *
          * @return the configuration
          * @throws IllegalArgumentException if the base URI is not an acceptable instance root, a tier is set for
-         *     gitlab.com (the flavor, set or derived from the base URI, is {@link GitLabFlavor#GITLAB_COM}), or the
-         *     mutation interval is negative
+         *     gitlab.com (the flavor, set or derived from the base URI, is {@link GitLabFlavor#GITLAB_COM}), the
+         *     default headers set {@code User-Agent}, {@code Authorization}, {@code PRIVATE-TOKEN} or
+         *     {@code JOB-TOKEN}, {@code retry} does not retry rate-limited responses, does not coordinate rate limits
+         *     or allows fewer than two rate-limit attempts, or the mutation interval is negative
          */
         public GitLabClientConfiguration build() {
-            GitLabApiBase.of(baseUri);
-            if (tier != null && effectiveFlavor() == GitLabFlavor.GITLAB_COM) {
+            final GitLabApiBase base = GitLabApiBase.of(baseUri);
+            ClientSettings.requireNoUserAgent(defaultHeaders);
+            for (final String credentialHeader : GitLabCredentialHeaders.NAMES) {
+                ClientSettings.requireNoHeader(defaultHeaders, credentialHeader, CREDENTIAL_HEADER_REASON);
+            }
+            RateLimitSettings.requireHandling(retry);
+            requireAtLeast(mutationInterval, Duration.ZERO, "mutationInterval");
+            if (tier != null && effectiveFlavor(base) == GitLabFlavor.GITLAB_COM) {
                 throw new IllegalArgumentException(GITLAB_COM_TIER_MESSAGE);
             }
-            requireAtLeast(mutationInterval, Duration.ZERO, "mutationInterval");
             return new GitLabClientConfiguration(this);
         }
 
-        private GitLabFlavor effectiveFlavor() {
-            return flavor != null ? flavor : GitLabFlavor.of(baseUri);
+        private GitLabFlavor effectiveFlavor(final GitLabApiBase base) {
+            return flavor != null ? flavor : base.impliedFlavor();
         }
     }
 }

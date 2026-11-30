@@ -15,7 +15,7 @@ class ModuleDescriptorTest {
     private static final String ROOT = "io.github.piotr_janczukowicz.gitlab";
 
     @Test
-    void module_shouldBeNamedAfterTheGitLabClient() {
+    void module_shouldBeNamedAfterTheGitLabClient_whenLoaded() {
         final Module module = ModuleDescriptorTest.class.getModule();
 
         assertSoftly(softly -> {
@@ -50,9 +50,16 @@ class ModuleDescriptorTest {
                         ROOT,
                         ROOT + ".client",
                         ROOT + ".client.exception",
-                        ROOT + ".client.pagination",
                         ROOT + ".client.ratelimit",
                         ROOT + ".json",
                         ROOT + ".pagination");
+    }
+
+    @Test
+    void module_shouldOpenNoPackage_whenOpensAreListed() {
+        final ModuleDescriptor descriptor =
+                ModuleDescriptorTest.class.getModule().getDescriptor();
+
+        assertThat(descriptor.opens()).isEmpty();
     }
 }

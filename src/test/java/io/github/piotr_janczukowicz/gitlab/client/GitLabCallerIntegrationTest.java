@@ -1,34 +1,32 @@
 package io.github.piotr_janczukowicz.gitlab.client;
 
-import static io.github.piotr_janczukowicz.http.HttpHeaderNames.CONTENT_TYPE;
 import static io.github.piotr_janczukowicz.http.HttpMethod.GET;
-import static io.github.piotr_janczukowicz.test.http.StubHttpServer.status;
+import static io.github.piotr_janczukowicz.http.HttpMethod.POST;
+import static io.github.piotr_janczukowicz.http.HttpMethod.PUT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
+import io.github.piotr_janczukowicz.http.HttpBody;
+import io.github.piotr_janczukowicz.http.MultipartFormData;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
-import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
-import io.github.piotr_janczukowicz.test.http.StubHttpServer;
-import io.github.piotr_janczukowicz.testsupport.IntegrationTest;
+import io.github.piotr_janczukowicz.test.http.StubHttpServer.RecordedRequest;
+import io.github.piotr_janczukowicz.testsupport.client.AbstractCallerIntegrationTest;
+import io.github.piotr_janczukowicz.testsupport.client.WireOptions;
+import io.github.piotr_janczukowicz.testsupport.client.WireVendor;
 import io.github.piotr_janczukowicz.uri.PathTemplate;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
-@IntegrationTest
-class GitLabCallerIntegrationTest {
+class GitLabCallerIntegrationTest extends AbstractCallerIntegrationTest<GitLabClient> {
 
     private static final PathTemplate PROJECT = PathTemplate.of("/projects/{id}");
     private static final String BODY =
             "{\"id\":7,\"path_with_namespace\":\"group/sub/project\",\"created_at\":\"2024-02-29T23:59:59.123Z\"}";
-
-    @RegisterExtension
-    static final StubHttpServer HTTP = new StubHttpServer();
 
     record Project(long id, String pathWithNamespace, Instant createdAt) {}
 
@@ -43,14 +41,16 @@ class GitLabCallerIntegrationTest {
         }
     }
 
+    @Override
+    protected WireVendor<GitLabClient> vendor() {
+        return GitLabWireVendor.INSTANCE;
+    }
+
     @Test
     void fetch_shouldDecodeSnakeCaseJsonIntoARecord_whenServerReturnsAProject() throws IOException {
-        HTTP.stub(GET, "/api/v4/projects/7", json(BODY));
+        stub(GET, "/projects/7", json(BODY));
 
-        final Project project;
-        try (GitLabClient client = client()) {
-            project = GitLabCaller.of(client).fetch(HttpCall.get("/projects/7"), Project.class);
-        }
+        final Project project = GitLabCaller.of(client()).fetch(HttpCall.get("/projects/7"), Project.class);
 
         assertSoftly(softly -> {
             softly.assertThat(project.id()).isEqualTo(7L);
@@ -71,15 +71,12 @@ class GitLabCallerIntegrationTest {
     })
     void get_shouldEncodeEachValueAsOneSegment_whenTheValueHoldsSpecialCharacters(
             final String value, final String encoded) throws IOException {
-        HTTP.stub(GET, "/api/v4/projects/" + encoded, json(BODY));
+        stub(GET, "/projects/" + encoded, json(BODY));
 
-        final Project project;
-        try (GitLabClient client = client()) {
-            project = new ProjectsApi(GitLabCaller.of(client)).project(value);
-        }
+        final Project project = new ProjectsApi(GitLabCaller.of(client())).project(value);
 
         assertThat(project.id()).isEqualTo(7L);
-        HTTP.verifyRequested(GET, "/api/v4/projects/" + encoded, 1);
+        assertThat(requestCount(GET, "/projects/" + encoded)).isEqualTo(1);
     }
 
     @Test
@@ -96,13 +93,41 @@ class GitLabCallerIntegrationTest {
         assertThat(thrown).isInstanceOf(NullPointerException.class);
     }
 
-    private static GitLabClient client() {
-        final GitLabClientConfiguration configuration =
-                GitLabClientConfiguration.builder().baseUri(HTTP.baseUri()).build();
-        return GitLabClients.create(AuthenticationProviders.bearer("token"), "gitlab-test/1.0", configuration);
+    @Test
+    void multipart_shouldSendTheFileWithTheBearerToken_whenAProjectUploadIsPosted() throws Exception {
+        stub(POST, "/projects/1/uploads", json(201, "{\"url\":\"/uploads/abc/a.txt\"}"));
+        final GitLabCaller caller = GitLabCaller.of(client());
+        final MultipartFormData form = MultipartFormData.builder()
+                .file("file", "a.txt", "text/plain", "content".getBytes(StandardCharsets.UTF_8))
+                .build();
+
+        caller.send(caller.multipart(HttpCall.post("/projects/1/uploads"), form));
+
+        final RecordedRequest sent = requests().get(0);
+        assertSoftly(softly -> {
+            softly.assertThat(sent.header("Authorization"))
+                    .contains("Bearer " + WireOptions.defaults().token());
+            softly.assertThat(sent.header("Content-Type"))
+                    .hasValueSatisfying(type -> assertThat(type).startsWith("multipart/form-data; boundary="));
+            softly.assertThat(sent.bodyText()).contains("name=\"file\"", "filename=\"a.txt\"", "content");
+        });
     }
 
-    private static StubHttpServer.StubResponse json(final String body) {
-        return status(200).header(CONTENT_TYPE, "application/json").body(body.getBytes(StandardCharsets.UTF_8));
+    @Test
+    void binary_shouldPutTheBytesAsAnOctetStream_whenAGenericPackageFileIsUploaded() throws Exception {
+        final String path = "/projects/1/packages/generic/tool/1.0.0/tool.bin";
+        stub(PUT, path, json(201, "{\"message\":\"201 Created\"}"));
+        final GitLabCaller caller = GitLabCaller.of(client());
+        final byte[] bytes = {0, 1, 2, (byte) 255};
+
+        caller.send(caller.binary(HttpCall.put(path), HttpBody.of(bytes), "application/octet-stream"));
+
+        final RecordedRequest sent = requests().get(0);
+        assertSoftly(softly -> {
+            softly.assertThat(sent.body()).isEqualTo(bytes);
+            softly.assertThat(sent.header("Content-Type")).contains("application/octet-stream");
+            softly.assertThat(sent.header("Authorization"))
+                    .contains("Bearer " + WireOptions.defaults().token());
+        });
     }
 }

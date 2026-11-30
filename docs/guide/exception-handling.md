@@ -12,11 +12,14 @@ Previous: [Rate limiting in depth](rate-limiting.md) · [Guide index](README.md)
 | `GitLabValidationException` | 400 with a field map, or 422: the payload was rejected; `errors()` lists the fields | unchecked |
 | `GitLabRateLimitException` | a rate limit the client did not wait out (see [Rate limiting](rate-limiting.md#long-waits-fail-fast)) | unchecked |
 | `GitLabApiException` | any other unsuccessful status, such as 409 or 5xx after the retries | unchecked |
-| `GitLabTierException` | the configured tier lacks the operation; thrown before any request; `operation()`, `required()`, `configured()` | unchecked |
+| `GitLabTierException` | the configured tier lacks the operation; thrown before any request; `operation()`, `requiredTier()`, `configuredTier()`; an `UnsupportedOperationException` | unchecked |
+| `PaginationLimitExceededException` | the page limit of the configuration ended a list walk | unchecked |
+| `HttpOriginViolationException` | a link or a target lies outside the instance; nothing was sent | unchecked |
+| `IllegalStateException` | `GitLabCaller.graphql()` on a client whose credentials are a job token | unchecked |
 | `IOException` | the transport failed: connection, timeout, TLS | checked |
 
-The type depends on the status only. Every `GitLabApiException` carries `statusCode()`, `rawBody()`, `headers()`,
-`method()` and `uri()`.
+The type depends on the status only. Every `GitLabApiException` carries `statusCode()`, `requestId()` (quote it to
+GitLab support), `body()`, `headers()`, `method()` and `uri()`.
 
 ## What the client handles for you
 

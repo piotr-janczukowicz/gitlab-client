@@ -1,28 +1,20 @@
 package io.github.piotr_janczukowicz.gitlab.pagination;
 
-import java.util.Map;
-import java.util.OptionalInt;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Which page of a list to start at, and how big the pages are. Create one with {@link #byPage()}, {@link #none()} or
- * the factories of {@link GitLabOffsetRequest} and {@link GitLabKeysetRequest}. The walk then follows the links that
- * GitLab sends, so a request only names the first page.
+ * the factories of {@link GitLabPageNumberRequest} and {@link GitLabKeysetRequest}. The walk then follows the links
+ * that GitLab sends, so a request only names the first page.
  */
-public sealed interface GitLabPageRequest permits GitLabNoneRequest, GitLabOffsetRequest, GitLabKeysetRequest {
+public sealed interface GitLabPageRequest permits GitLabNoneRequest, GitLabPageNumberRequest, GitLabKeysetRequest {
 
     /**
      * The page size that this request asks for.
      *
-     * @return the size, or empty to use the configured page size
+     * @return the size, or {@code null} to use the configured page size
      */
-    OptionalInt perPage();
-
-    /**
-     * Adds the parameters that select the first page.
-     *
-     * @param query receives the parameters; an existing entry of the same name is replaced
-     */
-    void addQuery(Map<String, String> query);
+    @Nullable Integer pageSize();
 
     /**
      * The first page, with the configured page size.
@@ -30,7 +22,7 @@ public sealed interface GitLabPageRequest permits GitLabNoneRequest, GitLabOffse
      * @return the request
      */
     static GitLabPageRequest byPage() {
-        return GitLabOffsetRequest.of(1);
+        return GitLabPageNumberRequest.of(1);
     }
 
     /**

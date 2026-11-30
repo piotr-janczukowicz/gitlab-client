@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.json.JsonCodec;
+import io.github.piotr_janczukowicz.json.JsonDecodeException;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.lang.reflect.Constructor;
 import java.nio.charset.StandardCharsets;
@@ -44,6 +45,16 @@ class GitLabJsonCodecsTest {
             softly.assertThat(project.createdAt()).isEqualTo(Instant.parse("2024-02-29T23:59:59.123Z"));
             softly.assertThat(project.topics()).containsExactly("java", "gitlab");
         });
+    }
+
+    @Test
+    void decode_shouldRefuse_whenAPrimitiveComponentIsMissing() {
+        final byte[] json = "{}".getBytes(StandardCharsets.UTF_8);
+
+        final Throwable thrown =
+                catchThrowable(() -> GitLabJsonCodecs.defaults().decode(json, Project.class));
+
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class);
     }
 
     @ParameterizedTest

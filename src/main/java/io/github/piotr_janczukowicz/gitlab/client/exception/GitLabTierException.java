@@ -9,7 +9,7 @@ import java.io.Serial;
  * An operation needs a higher subscription tier than the one the client was configured with. It is thrown before any
  * request is sent, so nothing reached the instance.
  */
-public final class GitLabTierException extends RuntimeException {
+public final class GitLabTierException extends UnsupportedOperationException {
 
     @Serial
     private static final long serialVersionUID = 1L;
@@ -50,7 +50,7 @@ public final class GitLabTierException extends RuntimeException {
      *
      * @return the tier
      */
-    public GitLabTier required() {
+    public GitLabTier requiredTier() {
         return required;
     }
 

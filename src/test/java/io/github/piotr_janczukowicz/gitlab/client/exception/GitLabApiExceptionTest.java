@@ -35,6 +35,7 @@ class GitLabApiExceptionTest {
             softly.assertThat(exception.statusCode()).isEqualTo(500);
             softly.assertThat(exception.body()).contains("raw");
             softly.assertThat(exception.headers().get("X-Request-Id")).contains("req-1");
+            softly.assertThat(exception.requestId()).contains("req-1");
             softly.assertThat(exception.method()).contains(HttpMethod.POST);
             softly.assertThat(exception.uri()).contains(URI_OF_CALL);
         });
@@ -56,9 +57,17 @@ class GitLabApiExceptionTest {
 
         assertSoftly(softly -> {
             softly.assertThat(exception.body()).isEmpty();
+            softly.assertThat(exception.requestId()).isEmpty();
             softly.assertThat(exception.method()).isEmpty();
             softly.assertThat(exception.uri()).isEmpty();
         });
+    }
+
+    @Test
+    void constructor_shouldThrow_whenRateLimitResponseIsNull() {
+        final Throwable thrown = catchThrowable(() -> new GitLabRateLimitException("d", null, null, null, null));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("response");
     }
 
     @Test
@@ -68,7 +77,12 @@ class GitLabApiExceptionTest {
                 new GitLabForbiddenException(403, "b", null, HttpHeaders.empty(), HttpMethod.GET, URI_OF_CALL),
                 new GitLabNotFoundException(404, "c", null, HttpHeaders.empty(), HttpMethod.GET, URI_OF_CALL),
                 new GitLabRateLimitException(
-                        429, "d", null, null, null, HttpHeaders.empty(), HttpMethod.GET, URI_OF_CALL),
+                        "d",
+                        new GitLabRateLimitException.ResponseDetails(
+                                429, null, HttpHeaders.empty(), HttpMethod.GET, URI_OF_CALL),
+                        null,
+                        null,
+                        null),
                 new GitLabValidationException(
                         400, "e", null, List.of(), HttpHeaders.empty(), HttpMethod.GET, URI_OF_CALL));
 

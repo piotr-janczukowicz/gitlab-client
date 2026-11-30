@@ -143,4 +143,42 @@ class GitLabClientConfigurationTest {
     void defaults_shouldHaveNoRateLimitListener_whenNothingIsSet() {
         assertThat(GitLabClientConfiguration.defaults().rateLimitListener()).isNull();
     }
+
+    @Test
+    void build_shouldRefuse_whenDefaultHeadersSetTheUserAgent() {
+        final GitLabClientConfiguration.Builder builder =
+                GitLabClientConfiguration.builder().defaultHeaders(HttpHeaders.of("User-Agent", "other/1.0"));
+
+        final Throwable thrown = catchThrowable(builder::build);
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("User-Agent");
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"Authorization", "authorization", "PRIVATE-TOKEN", "private-token", "JOB-TOKEN", "Job-Token"})
+    void build_shouldRefuse_whenDefaultHeadersSetACredential(final String name) {
+        final GitLabClientConfiguration.Builder builder =
+                GitLabClientConfiguration.builder().defaultHeaders(HttpHeaders.of(name, "secret-value"));
+
+        final Throwable thrown = catchThrowable(builder::build);
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+        assertThat(thrown.getMessage())
+                .containsIgnoringCase(name)
+                .contains("GitLabAuthenticationProviders")
+                .doesNotContain("secret-value");
+    }
+
+    @Test
+    void build_shouldRefuse_whenRetrySwitchesRateLimitHandlingOff() {
+        final GitLabClientConfiguration.Builder builder = GitLabClientConfiguration.builder()
+                .retry(RetryConfiguration.builder()
+                        .retryRateLimitedResponses(false)
+                        .build());
+
+        final Throwable thrown = catchThrowable(builder::build);
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("rate-limited");
+    }
 }

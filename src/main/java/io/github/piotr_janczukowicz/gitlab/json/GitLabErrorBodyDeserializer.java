@@ -1,8 +1,8 @@
 package io.github.piotr_janczukowicz.gitlab.json;
 
-import io.github.piotr_janczukowicz.gitlab.GitLabErrorBody;
-import io.github.piotr_janczukowicz.gitlab.GitLabErrorBody.FieldError;
-import io.github.piotr_janczukowicz.json.jackson.JsonNodes;
+import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabErrorBody;
+import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabErrorBody.FieldError;
+import io.github.piotr_janczukowicz.json.jackson.internal.JsonNodes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;

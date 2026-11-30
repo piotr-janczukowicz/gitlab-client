@@ -3,6 +3,7 @@ package io.github.piotr_janczukowicz.gitlab.client.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import io.github.piotr_janczukowicz.gitlab.client.GitLabFlavor;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.net.URI;
 import org.junit.jupiter.api.Test;
@@ -32,6 +33,27 @@ class GitLabApiBaseTest {
         final URI apiUri = base.apiUri();
 
         assertThat(apiUri).hasToString(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "https://gitlab.com,https://gitlab.com/api/graphql",
+        "https://gitlab.com/,https://gitlab.com/api/graphql",
+        "https://gitlab.example.test:8443,https://gitlab.example.test:8443/api/graphql",
+        "https://host.example.test/gitlab,https://host.example.test/gitlab/api/graphql",
+        "https://host.example.test/gitlab/,https://host.example.test/gitlab/api/graphql",
+        "https://gitlab.com/api/v4,https://gitlab.com/api/graphql",
+        "https://gitlab.com/api/v4/,https://gitlab.com/api/graphql",
+        "https://host.example.test/gitlab/api/v4,https://host.example.test/gitlab/api/graphql",
+        "http://localhost:8080,http://localhost:8080/api/graphql"
+    })
+    void graphqlUri_shouldBeASiblingOfTheApiRoot_whenInstanceRootIsGiven(
+            final String instanceRoot, final String expected) {
+        final GitLabApiBase base = GitLabApiBase.of(URI.create(instanceRoot));
+
+        final URI graphqlUri = base.graphqlUri();
+
+        assertThat(graphqlUri).hasToString(expected);
     }
 
     @ParameterizedTest
@@ -71,5 +93,44 @@ class GitLabApiBaseTest {
         final Throwable thrown = catchThrowable(() -> GitLabApiBase.of(null));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {"https://gitlab.com", "https://gitlab.com/", "https://GitLab.COM", "https://gitlab.com/api/v4"})
+    void impliedFlavor_shouldBeGitlabCom_whenHostIsGitlabCom(final String instanceRoot) {
+        final GitLabApiBase base = GitLabApiBase.of(URI.create(instanceRoot));
+
+        final GitLabFlavor flavor = base.impliedFlavor();
+
+        assertThat(flavor).isEqualTo(GitLabFlavor.GITLAB_COM);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "https://gitlab.example.test",
+                "https://gitlab.com.evil.example",
+                "https://evilgitlab.com",
+                "https://www.gitlab.com",
+                "https://tenant.gitlab-dedicated.example.test",
+                "http://localhost:8080",
+                "https://host.example.test/gitlab.com"
+            })
+    void impliedFlavor_shouldBeSelfManaged_whenHostIsNotGitlabCom(final String instanceRoot) {
+        final GitLabApiBase base = GitLabApiBase.of(URI.create(instanceRoot));
+
+        final GitLabFlavor flavor = base.impliedFlavor();
+
+        assertThat(flavor).isEqualTo(GitLabFlavor.SELF_MANAGED);
+    }
+
+    @Test
+    void impliedFlavor_shouldNeverInferDedicated_whenOnlyTheHostIsKnown() {
+        final GitLabApiBase base = GitLabApiBase.of(URI.create("https://acme.gitlab-dedicated.com"));
+
+        final GitLabFlavor flavor = base.impliedFlavor();
+
+        assertThat(flavor).isNotEqualTo(GitLabFlavor.DEDICATED);
     }
 }
