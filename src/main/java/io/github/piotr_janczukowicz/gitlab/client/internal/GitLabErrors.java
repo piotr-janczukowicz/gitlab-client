@@ -120,16 +120,19 @@ final class GitLabErrors {
 
     private static String messageOf(
             final GitLabErrorBody body, final List<GitLabValidationError> errors, final int status) {
-        if (!StringUtils.isBlank(body.message())) {
-            return body.message();
+        final String message = body.message();
+        if (message != null && !StringUtils.isBlank(message)) {
+            return message;
         }
         if (!errors.isEmpty()) {
             return errors.stream().map(GitLabErrors::describe).collect(Collectors.joining("; "));
         }
-        if (!StringUtils.isBlank(body.errorDescription())) {
-            return body.errorDescription();
+        final String description = body.errorDescription();
+        if (description != null && !StringUtils.isBlank(description)) {
+            return description;
         }
-        return StringUtils.isBlank(body.error()) ? fallbackMessage(status) : body.error();
+        final String error = body.error();
+        return error == null || StringUtils.isBlank(error) ? fallbackMessage(status) : error;
     }
 
     private static String describe(final GitLabValidationError error) {
