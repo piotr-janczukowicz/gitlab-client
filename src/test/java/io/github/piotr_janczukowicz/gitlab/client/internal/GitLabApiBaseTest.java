@@ -35,6 +35,27 @@ class GitLabApiBaseTest {
     }
 
     @ParameterizedTest
+    @CsvSource({
+        "https://gitlab.com,https://gitlab.com/api/graphql",
+        "https://gitlab.com/,https://gitlab.com/api/graphql",
+        "https://gitlab.example.test:8443,https://gitlab.example.test:8443/api/graphql",
+        "https://host.example.test/gitlab,https://host.example.test/gitlab/api/graphql",
+        "https://host.example.test/gitlab/,https://host.example.test/gitlab/api/graphql",
+        "https://gitlab.com/api/v4,https://gitlab.com/api/graphql",
+        "https://gitlab.com/api/v4/,https://gitlab.com/api/graphql",
+        "https://host.example.test/gitlab/api/v4,https://host.example.test/gitlab/api/graphql",
+        "http://localhost:8080,http://localhost:8080/api/graphql"
+    })
+    void graphqlUri_shouldBeASiblingOfTheApiRoot_whenInstanceRootIsGiven(
+            final String instanceRoot, final String expected) {
+        final GitLabApiBase base = GitLabApiBase.of(URI.create(instanceRoot));
+
+        final URI graphqlUri = base.graphqlUri();
+
+        assertThat(graphqlUri).hasToString(expected);
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"https://my_host.example", "http://under_score:8080/gitlab"})
     void constructor_shouldRefuseAHostJavaCannotParse_whenTheNameHasAnUnderscore(final String instanceRoot) {
         final URI root = URI.create(instanceRoot);

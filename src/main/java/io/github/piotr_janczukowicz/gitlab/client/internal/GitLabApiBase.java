@@ -8,8 +8,9 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * Where the REST API of a GitLab instance lives: the instance root plus {@code api/v4}. The root keeps its sub-path, so
- * an instance served under a relative URL root such as {@code https://example.com/gitlab} has its API at
+ * Where the APIs of a GitLab instance live: the REST API at the instance root plus {@code api/v4}, and the GraphQL
+ * endpoint at the instance root plus {@code api/graphql}. The root keeps its sub-path, so an instance served under a
+ * relative URL root such as {@code https://example.com/gitlab} has its API at
  * {@code https://example.com/gitlab/api/v4/}.
  *
  * <p>The API path {@code /api/v4} is documented (<a href="https://docs.gitlab.com/api/rest/">REST API</a>, section
@@ -30,6 +31,7 @@ public record GitLabApiBase(URI instanceRoot) {
 
     private static final Set<String> SCHEMES = Set.of("http", "https");
     private static final String API_ROOT = "/api/v4";
+    private static final String GRAPHQL_PATH = "/api/graphql";
 
     public GitLabApiBase {
         requireNonNull(instanceRoot, "instanceRoot");
@@ -70,6 +72,18 @@ public record GitLabApiBase(URI instanceRoot) {
         final String path = withoutTrailingSlashes(instanceRoot.getRawPath());
         final String apiPath = path.endsWith(API_ROOT) ? path : path + API_ROOT;
         return URI.create(instanceRoot.getScheme() + "://" + instanceRoot.getRawAuthority() + apiPath + "/");
+    }
+
+    /**
+     * The URI of the GraphQL endpoint, a sibling of the REST API below the same instance root.
+     *
+     * @return the instance root, its sub-path kept, followed by {@code /api/graphql}, with no trailing slash; the same
+     *     URI whether or not the root already ended in {@code /api/v4}
+     */
+    public URI graphqlUri() {
+        final String path = withoutTrailingSlashes(instanceRoot.getRawPath());
+        final String root = path.endsWith(API_ROOT) ? path.substring(0, path.length() - API_ROOT.length()) : path;
+        return URI.create(instanceRoot.getScheme() + "://" + instanceRoot.getRawAuthority() + root + GRAPHQL_PATH);
     }
 
     private static String withoutTrailingSlashes(final String path) {
