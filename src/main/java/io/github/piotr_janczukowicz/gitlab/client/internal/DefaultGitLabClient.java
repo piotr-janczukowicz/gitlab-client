@@ -22,9 +22,10 @@ import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The {@link GitLabClient} over a {@link HttpClient}: it resolves request paths against the API root of the instance
- * and sends {@code Accept} and {@code User-Agent} with every request. Create it through
- * {@link io.github.piotr_janczukowicz.gitlab.client.GitLabClients}; this type is not part of the supported API.
+ * The {@link GitLabClient} over a {@link HttpClient}: it resolves request paths against the API root of the instance,
+ * lets a {@code POST} reach the GraphQL endpoint of the same instance, and sends {@code Accept} and {@code User-Agent}
+ * with every request. Create it through {@link io.github.piotr_janczukowicz.gitlab.client.GitLabClients}; this type is
+ * not part of the supported API.
  */
 public final class DefaultGitLabClient extends HttpClient implements GitLabClient {
 
@@ -124,13 +125,14 @@ public final class DefaultGitLabClient extends HttpClient implements GitLabClien
                 final String agent = requireNonNull(userAgent, "userAgent");
                 requireNoUserAgentDefault();
                 HttpUris.requireSecureOrAllowed(configuration.baseUri(), "GitLab", configuration.allowInsecureHttp());
-                final HttpClientConfiguration http = new HttpClientConfiguration(
-                        GitLabApiBase.of(configuration.baseUri()).apiUri(), headers(agent));
+                final GitLabApiBase apiBase = GitLabApiBase.of(configuration.baseUri());
+                final HttpClientConfiguration http = new HttpClientConfiguration(apiBase.apiUri(), headers(agent));
                 final Clock clock = Clock.systemUTC();
                 final GitLabRateLimitTracker rateLimits =
                         new GitLabRateLimitTracker(configuration.rateLimitListener(), clock);
                 final HttpClient.Builder builder = HttpClient.builder(transport, http)
                         .auth(auth)
+                        .originGuard(new GitLabOriginGuard(apiBase))
                         .errorMapper(new GitLabErrorMapper(clock))
                         .responseHeadersObserver(rateLimits::observe);
                 if (configuration.callObserver() != null) {

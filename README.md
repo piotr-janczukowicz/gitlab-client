@@ -54,6 +54,16 @@ try (GitLabClient client = GitLabClients.create(
 `Optional` on a 404, and `list` returns a `GitLabPage`. A library that models GitLab's operations builds its calls and
 hands them to the caller.
 
+The GraphQL endpoint of an instance, `<instance>/api/graphql`, is a sibling of `/api/v4`, so no path reaches it.
+`graphql()` returns the `POST` to it: add a JSON document with `json`, or a document with uploads with `multipart`, and
+`send` it. It goes through the same authentication, retries, rate limits and error mapping as every other call, and the
+client sends it only to its own instance.
+
+```java
+HttpCall call = caller.json(caller.graphql(), Map.of("query", "{ currentUser { id } }"));
+HttpResponse response = caller.send(call);
+```
+
 ## Authentication
 
 ```java

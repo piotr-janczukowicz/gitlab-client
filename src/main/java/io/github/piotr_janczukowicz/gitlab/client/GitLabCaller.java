@@ -4,6 +4,7 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNotBlank;
 
 import io.github.piotr_janczukowicz.gitlab.client.exception.GitLabTierException;
+import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabApiBase;
 import io.github.piotr_janczukowicz.gitlab.client.pagination.GitLabListSpec;
 import io.github.piotr_janczukowicz.gitlab.client.pagination.GitLabPageTarget;
 import io.github.piotr_janczukowicz.gitlab.client.pagination.GitLabPagers;
@@ -11,6 +12,7 @@ import io.github.piotr_janczukowicz.gitlab.json.GitLabJsonCodecs;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPage;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;
 import io.github.piotr_janczukowicz.http.HttpMethod;
+import io.github.piotr_janczukowicz.http.MultipartFormData;
 import io.github.piotr_janczukowicz.http.client.AbstractHttpCaller;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
 import io.github.piotr_janczukowicz.json.JsonCodec;
@@ -31,6 +33,19 @@ public final class GitLabCaller extends AbstractHttpCaller {
         super(client, jsonCodec);
         this.client = client;
         this.jsonCodec = jsonCodec;
+    }
+
+    /**
+     * The {@code POST} to the GraphQL endpoint of the client's instance, {@code <instance>/api/graphql}, a sibling of
+     * the {@code /api/v4} that other paths resolve against. It has no body yet: give it a JSON document with
+     * {@link #json(HttpCall, Object)} or a document with uploads with {@link #multipart(HttpCall, MultipartFormData)},
+     * then send it. It goes through the same authentication, retry, rate-limit and error handling as every other call,
+     * and the client's origin guard lets it reach only its own instance.
+     *
+     * @return the call, to which a body is added before it is sent
+     */
+    public HttpCall graphql() {
+        return HttpCall.of(HttpMethod.POST, GitLabApiBase.of(client.baseUri()).graphqlUri());
     }
 
     /**
