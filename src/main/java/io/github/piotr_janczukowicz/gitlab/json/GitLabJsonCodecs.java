@@ -16,10 +16,9 @@ public final class GitLabJsonCodecs {
      * properties a type does not have, reads every timestamp shape that GitLab sends, and decodes collections as
      * immutable ones.
      *
-     * <p>A property that the JSON leaves out is not an error: a primitive record component then reads as {@code 0} or
-     * {@code false}, so a model that must tell "absent" from zero uses a boxed type. A property that is present with
-     * the value {@code null} for a primitive component does fail the decode. An enum constant that the library does not
-     * know reads as {@code null}.
+     * <p>A record component of a primitive type fails the decode when its property is missing or {@code null}; a
+     * missing property of any other type reads as {@code null}. An enum constant that the library does not know reads
+     * as {@code null}.
      *
      * @return the shared, thread-safe codec; the same instance on every call
      */
