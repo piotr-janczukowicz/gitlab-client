@@ -5,6 +5,9 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequestKind;
+import io.github.piotr_janczukowicz.http.HttpResponse;
+import io.github.piotr_janczukowicz.http.client.internal.ListBodies;
+import io.github.piotr_janczukowicz.json.JsonCodec;
 import io.github.piotr_janczukowicz.json.JsonType;
 import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
 import io.github.piotr_janczukowicz.util.SetUtils;
@@ -22,17 +25,17 @@ import java.util.TreeSet;
 public final class GitLabListSpec<T> {
 
     private final Set<GitLabPageRequestKind> allowedKinds;
-    private final JsonType<List<T>> type;
+    private final Decoder<T> decoder;
     private final boolean isPerPageSent;
     private final int maxPerPage;
 
     private GitLabListSpec(
             final Set<GitLabPageRequestKind> allowedKinds,
-            final JsonType<List<T>> type,
+            final Decoder<T> decoder,
             final boolean isPerPageSent,
             final int maxPerPage) {
         this.allowedKinds = allowedKinds;
-        this.type = type;
+        this.decoder = decoder;
         this.isPerPageSent = isPerPageSent;
         this.maxPerPage = requireBetween(maxPerPage, 1, PaginationConfiguration.MAX_PER_PAGE, "maxPerPage");
     }
@@ -69,7 +72,7 @@ public final class GitLabListSpec<T> {
      * @return the spec
      */
     public GitLabListSpec<T> withoutPerPage() {
-        return new GitLabListSpec<>(allowedKinds, type, false, maxPerPage);
+        return new GitLabListSpec<>(allowedKinds, decoder, false, maxPerPage);
     }
 
     /**
@@ -81,7 +84,7 @@ public final class GitLabListSpec<T> {
      *     {@code 1..}{@value PaginationConfiguration#MAX_PER_PAGE}
      */
     public GitLabListSpec<T> withMaxPerPage(final int maxPerPage) {
-        return new GitLabListSpec<>(allowedKinds, type, isPerPageSent, maxPerPage);
+        return new GitLabListSpec<>(allowedKinds, decoder, isPerPageSent, maxPerPage);
     }
 
     /**
@@ -118,8 +121,8 @@ public final class GitLabListSpec<T> {
         }
     }
 
-    JsonType<List<T>> type() {
-        return type;
+    Decoder<T> decoder() {
+        return decoder;
     }
 
     boolean isPerPageSent() {
@@ -130,12 +133,24 @@ public final class GitLabListSpec<T> {
         return maxPerPage;
     }
 
+    static <T> GitLabListSpec<T> of(
+            final Set<GitLabPageRequestKind> allowedKinds, final Decoder<T> decoder, final int maxPerPage) {
+        return new GitLabListSpec<>(
+                SetUtils.copyOf(allowedKinds, "allowedKinds"), requireNonNull(decoder, "decoder"), true, maxPerPage);
+    }
+
     private static <T> GitLabListSpec<T> array(
             final Set<GitLabPageRequestKind> allowedKinds, final JsonType<List<T>> type) {
-        return new GitLabListSpec<>(
-                SetUtils.copyOf(allowedKinds, "allowedKinds"),
-                requireNonNull(type, "type"),
-                true,
+        requireNonNull(type, "type");
+        return of(
+                allowedKinds,
+                (response, json) -> ListBodies.decode(json, response.requireBodyBytes(), type),
                 PaginationConfiguration.MAX_PER_PAGE);
+    }
+
+    @FunctionalInterface
+    interface Decoder<T> {
+
+        List<T> decode(HttpResponse response, JsonCodec json);
     }
 }

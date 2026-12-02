@@ -14,10 +14,8 @@ import io.github.piotr_janczukowicz.http.HttpStatus;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
 import io.github.piotr_janczukowicz.http.client.HttpClientExecutor;
 import io.github.piotr_janczukowicz.http.client.HttpOriginViolationException;
-import io.github.piotr_janczukowicz.http.client.internal.ListBodies;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
 import io.github.piotr_janczukowicz.json.JsonCodec;
-import io.github.piotr_janczukowicz.json.JsonType;
 import io.github.piotr_janczukowicz.pagination.LinkHeader;
 import io.github.piotr_janczukowicz.pagination.PageLinks;
 import io.github.piotr_janczukowicz.pagination.PageWalkGuard;
@@ -128,7 +126,7 @@ public final class GitLabPagers {
 
         private final HttpClientExecutor http;
         private final JsonCodec json;
-        private final JsonType<List<T>> type;
+        private final GitLabListSpec.Decoder<T> decoder;
         private final GitLabPageTarget target;
         private final Map<String, List<String>> firstQuery;
         private final PageWalkGuard guard;
@@ -148,7 +146,7 @@ public final class GitLabPagers {
                 final GitLabListSpec<T> spec) {
             this.http = executor;
             this.json = json;
-            this.type = spec.type();
+            this.decoder = spec.decoder();
             this.isOffsetFallbackAllowed = !(request instanceof GitLabKeysetRequest);
             this.target = target;
             final int perPage = GitLabPageQueries.boundPerPage(request, pagination, spec.maxPerPage());
@@ -222,9 +220,8 @@ public final class GitLabPagers {
         }
 
         private GitLabPage<T> toPage(final HttpResponse response, final int pageCount) {
-            final List<T> items = response.hasStatus(HttpStatus.NO_CONTENT)
-                    ? List.of()
-                    : ListBodies.decode(json, response.requireBodyBytes(), type);
+            final List<T> items =
+                    response.hasStatus(HttpStatus.NO_CONTENT) ? List.of() : decoder.decode(response, json);
             linkHeader = response.header(HttpHeaderNames.LINK).orElse(null);
             nextPage = fallbackPage(response);
             latestPageCount = pageCount;

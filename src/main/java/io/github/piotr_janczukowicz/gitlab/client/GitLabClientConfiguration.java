@@ -358,16 +358,20 @@ public final class GitLabClientConfiguration {
          */
         public GitLabClientConfiguration build() {
             GitLabApiBase.of(baseUri);
+            requireOwnHeaders(defaultHeaders);
+            RateLimitSettings.requireHandling(retry);
+            requireAtLeast(mutationInterval, Duration.ZERO, "mutationInterval");
             if (tier != null && effectiveFlavor() == GitLabFlavor.GITLAB_COM) {
                 throw new IllegalArgumentException(GITLAB_COM_TIER_MESSAGE);
             }
+            return new GitLabClientConfiguration(this);
+        }
+
+        private static void requireOwnHeaders(final HttpHeaders defaultHeaders) {
             if (defaultHeaders.get(HttpHeaderNames.USER_AGENT).isPresent()) {
                 throw new IllegalArgumentException("defaultHeaders must not set " + HttpHeaderNames.USER_AGENT
                         + ": it is an argument of the client");
             }
-            RateLimitSettings.requireHandling(retry);
-            requireAtLeast(mutationInterval, Duration.ZERO, "mutationInterval");
-            return new GitLabClientConfiguration(this);
         }
 
         private GitLabFlavor effectiveFlavor() {

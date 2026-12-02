@@ -52,14 +52,13 @@ public record GitLabApiBase(URI instanceRoot) {
     /**
      * Creates the base of an instance.
      *
-     * @param instanceRoot root URI of the instance
+     * @param uri root URI of the instance
      * @return the base
-     * @throws NullPointerException if {@code instanceRoot} is {@code null}
-     * @throws IllegalArgumentException if {@code instanceRoot} is not an acceptable root, see
-     *     {@link #GitLabApiBase(URI)}
+     * @throws NullPointerException if {@code uri} is {@code null}
+     * @throws IllegalArgumentException if {@code uri} is not an acceptable root, see {@link #GitLabApiBase(URI)}
      */
-    public static GitLabApiBase of(final URI instanceRoot) {
-        return new GitLabApiBase(instanceRoot);
+    public static GitLabApiBase of(final URI uri) {
+        return new GitLabApiBase(uri);
     }
 
     /**
