@@ -15,7 +15,7 @@ Previous: [Rate limiting in depth](rate-limiting.md) · [Guide index](README.md)
 | `GitLabTierException` | the configured tier lacks the operation; thrown before any request; `operation()`, `required()`, `configured()` | unchecked |
 | `IOException` | the transport failed: connection, timeout, TLS | checked |
 
-The type depends on the status only. Every `GitLabApiException` carries `statusCode()`, `rawBody()`, `headers()`,
+The type depends on the status only. Every `GitLabApiException` carries `statusCode()`, `requestId()` (quote it to GitLab support), `body()`, `headers()`,
 `method()` and `uri()`.
 
 ## What the client handles for you

@@ -143,4 +143,26 @@ class GitLabClientConfigurationTest {
     void defaults_shouldHaveNoRateLimitListener_whenNothingIsSet() {
         assertThat(GitLabClientConfiguration.defaults().rateLimitListener()).isNull();
     }
+
+    @Test
+    void build_shouldRefuse_whenDefaultHeadersSetTheUserAgent() {
+        final GitLabClientConfiguration.Builder builder =
+                GitLabClientConfiguration.builder().defaultHeaders(HttpHeaders.of("User-Agent", "other/1.0"));
+
+        final Throwable thrown = catchThrowable(builder::build);
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("User-Agent");
+    }
+
+    @Test
+    void build_shouldRefuse_whenRetrySwitchesRateLimitHandlingOff() {
+        final GitLabClientConfiguration.Builder builder = GitLabClientConfiguration.builder()
+                .retry(RetryConfiguration.builder()
+                        .retryRateLimitedResponses(false)
+                        .build());
+
+        final Throwable thrown = catchThrowable(builder::build);
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("rate-limited");
+    }
 }

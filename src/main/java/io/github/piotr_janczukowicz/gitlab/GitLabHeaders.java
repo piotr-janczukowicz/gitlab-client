@@ -17,6 +17,9 @@ public final class GitLabHeaders {
 
     public static final String RATE_LIMIT_NAME = "RateLimit-Name";
 
+    /** Identifies a request in GitLab's logs. */
+    public static final String REQUEST_ID = "X-Request-Id";
+
     public static final String NEXT_PAGE = "X-Next-Page";
 
     public static final String TOTAL = "X-Total";

@@ -109,13 +109,10 @@ final class GitLabErrors {
     private static ParsedError fromBody(final GitLabErrorBody body, final int status, final String rawBody) {
         final List<GitLabValidationError> errors = body.fieldErrors().stream()
                 .map(field -> new GitLabValidationError(
-                        StringUtils.replaceControlCharacters(field.field(), ' '),
-                        field.messages().stream()
-                                .map(message -> StringUtils.replaceControlCharacters(message, ' '))
-                                .toList()))
+                        HttpErrorBodies.scrubbed(field.field()),
+                        field.messages().stream().map(HttpErrorBodies::scrubbed).toList()))
                 .toList();
-        return new ParsedError(
-                StringUtils.replaceControlCharacters(messageOf(body, errors, status), ' '), errors, rawBody);
+        return new ParsedError(HttpErrorBodies.scrubbed(messageOf(body, errors, status)), errors, rawBody);
     }
 
     private static String messageOf(

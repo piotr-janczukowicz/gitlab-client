@@ -113,7 +113,7 @@ class GitLabErrorsIntegrationTest {
                 .baseUri(HTTP.baseUri())
                 .retry(RetryConfiguration.builder()
                         .maxIoAttempts(1)
-                        .maxRateLimitAttempts(1)
+                        .maxRateLimitAttempts(2)
                         .maxServerErrorAttempts(1)
                         .build())
                 .build();

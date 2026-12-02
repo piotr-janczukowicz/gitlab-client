@@ -190,10 +190,9 @@ class GitLabKeysetPagersTest {
     }
 
     @Test
-    void offsetAndKeyset_shouldAllowNoneOffsetAndKeysetRequests_whenCreated() {
+    void offsetAndKeyset_shouldAllowOffsetAndKeysetRequests_whenCreated() {
         assertThat(KEYSET.allowedKinds())
-                .containsExactlyInAnyOrder(
-                        GitLabPageRequestKind.NONE, GitLabPageRequestKind.OFFSET, GitLabPageRequestKind.KEYSET);
+                .containsExactlyInAnyOrder(GitLabPageRequestKind.OFFSET, GitLabPageRequestKind.KEYSET);
     }
 
     @Test

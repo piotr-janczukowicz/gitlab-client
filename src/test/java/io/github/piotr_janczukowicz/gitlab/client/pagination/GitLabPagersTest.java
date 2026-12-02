@@ -10,6 +10,7 @@ import io.github.piotr_janczukowicz.gitlab.client.internal.DefaultGitLabClient;
 import io.github.piotr_janczukowicz.gitlab.client.pagination.ItemCodec.Item;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPage;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;
+import io.github.piotr_janczukowicz.http.HttpBody;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.HttpResponse;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
@@ -464,7 +465,7 @@ class GitLabPagersTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{\"message\":\"not a list\",\"token\":\"secret\"}", "\"text\"", "42", "null", ""})
+    @ValueSource(strings = {"{\"message\":\"not a list\",\"token\":\"secret\"}", "\"text\"", "42", "null"})
     void start_shouldFailWithoutQuotingTheBody_whenTheBodyIsNotAJsonArray(final String body) {
         final ScriptedTransport scripted = ScriptedTransport.replying(page(body));
 
@@ -474,9 +475,34 @@ class GitLabPagersTest {
         }
 
         assertThat(thrown)
-                .isInstanceOf(PaginationException.class)
+                .isInstanceOf(JsonDecodeException.class)
                 .hasMessageContaining("JSON array")
                 .hasMessageNotContaining("secret");
+    }
+
+    @Test
+    void start_shouldFail_whenASuccessfulAnswerHasNoBody() {
+        final ScriptedTransport scripted = ScriptedTransport.replying(page(""));
+
+        final Throwable thrown;
+        try (DefaultGitLabClient client = client(scripted)) {
+            thrown = catchThrowable(() -> start(client, "/projects", Map.of(), GitLabPageRequest.byPage()));
+        }
+
+        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("no body");
+    }
+
+    @Test
+    void start_shouldReadAnEmptyPage_whenTheAnswerIsNoContent() throws IOException {
+        final ScriptedTransport scripted =
+                ScriptedTransport.replying(new HttpResponse(204, HttpHeaders.empty(), HttpBody.absent()));
+
+        final GitLabPage<Item> first;
+        try (DefaultGitLabClient client = client(scripted)) {
+            first = start(client, "/projects", Map.of(), GitLabPageRequest.byPage());
+        }
+
+        assertThat(first.items()).isEmpty();
     }
 
     @ParameterizedTest

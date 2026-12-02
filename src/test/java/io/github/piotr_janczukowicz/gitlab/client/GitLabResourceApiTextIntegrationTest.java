@@ -49,6 +49,18 @@ class GitLabResourceApiTextIntegrationTest {
     }
 
     @Test
+    void fetchText_shouldBeEmpty_whenTheAnswerHasNoBody() throws IOException {
+        HTTP.stub(GET, "/api/v4/empty.txt", StubHttpServer.status(200));
+
+        final String text;
+        try (GitLabClient client = client()) {
+            text = new TextApi(GitLabCaller.of(client)).text(HttpCall.get("/empty.txt"));
+        }
+
+        assertThat(text).isEmpty();
+    }
+
+    @Test
     void fetchText_shouldRejectNull_whenTheCallIsMissing() {
         try (GitLabClient client = client()) {
             final TextApi api = new TextApi(GitLabCaller.of(client));

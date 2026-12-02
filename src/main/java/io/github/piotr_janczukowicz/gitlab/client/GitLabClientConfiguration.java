@@ -5,8 +5,10 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabApiBase;
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitListener;
+import io.github.piotr_janczukowicz.http.HttpHeaderNames;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.client.HttpCallObserver;
+import io.github.piotr_janczukowicz.http.client.internal.RateLimitSettings;
 import io.github.piotr_janczukowicz.http.transport.ConditionalCacheConfiguration;
 import io.github.piotr_janczukowicz.http.transport.HttpTransportConfiguration;
 import io.github.piotr_janczukowicz.http.transport.RetryConfiguration;
@@ -240,7 +242,8 @@ public final class GitLabClientConfiguration {
         }
 
         /**
-         * How a failed request is retried.
+         * How a failed request is retried. Rate-limited responses are always retried and rate limits are always
+         * coordinated across calls.
          *
          * @param retry the settings
          * @return this builder
@@ -349,14 +352,20 @@ public final class GitLabClientConfiguration {
          *
          * @return the configuration
          * @throws IllegalArgumentException if the base URI is not an acceptable instance root, a tier is set for
-         *     gitlab.com (the flavor, set or derived from the base URI, is {@link GitLabFlavor#GITLAB_COM}), or the
-         *     mutation interval is negative
+         *     gitlab.com (the flavor, set or derived from the base URI, is {@link GitLabFlavor#GITLAB_COM}), the
+         *     default headers set {@code User-Agent}, {@code retry} does not retry rate-limited responses, does not
+         *     coordinate rate limits or allows fewer than two rate-limit attempts, or the mutation interval is negative
          */
         public GitLabClientConfiguration build() {
             GitLabApiBase.of(baseUri);
             if (tier != null && effectiveFlavor() == GitLabFlavor.GITLAB_COM) {
                 throw new IllegalArgumentException(GITLAB_COM_TIER_MESSAGE);
             }
+            if (defaultHeaders.get(HttpHeaderNames.USER_AGENT).isPresent()) {
+                throw new IllegalArgumentException("defaultHeaders must not set " + HttpHeaderNames.USER_AGENT
+                        + ": it is an argument of the client");
+            }
+            RateLimitSettings.requireHandling(retry);
             requireAtLeast(mutationInterval, Duration.ZERO, "mutationInterval");
             return new GitLabClientConfiguration(this);
         }

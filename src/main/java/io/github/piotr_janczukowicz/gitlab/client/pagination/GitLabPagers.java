@@ -6,12 +6,15 @@ import io.github.piotr_janczukowicz.gitlab.pagination.GitLabKeysetRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabOffsetRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPage;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;
+import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequestKind;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageWalk;
 import io.github.piotr_janczukowicz.http.HttpHeaderNames;
 import io.github.piotr_janczukowicz.http.HttpResponse;
+import io.github.piotr_janczukowicz.http.HttpStatus;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
 import io.github.piotr_janczukowicz.http.client.HttpClientExecutor;
 import io.github.piotr_janczukowicz.http.client.HttpOriginViolationException;
+import io.github.piotr_janczukowicz.http.client.internal.ListBodies;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
 import io.github.piotr_janczukowicz.json.JsonCodec;
 import io.github.piotr_janczukowicz.json.JsonType;
@@ -25,6 +28,7 @@ import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import okhttp3.HttpUrl;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -41,6 +45,9 @@ import org.slf4j.LoggerFactory;
  * with neither is the last page. A keyset walk never falls back: a response with no {@code Link} header is its last
  * page, because the cursor of the next page exists only in the link.
  *
+ * <p>A 204 No Content answer is an empty page; its headers are read like those of any other page. Any other body must
+ * be a JSON array.
+ *
  * <p>Every page is requested with the headers of the first one, so a list read with {@code Sudo} is read as that user
  * throughout. A link to another origin is refused, and so is one that was already followed or one past the limit of
  * pages.
@@ -50,7 +57,6 @@ public final class GitLabPagers {
     private static final Logger LOG = LoggerFactory.getLogger(GitLabPagers.class);
 
     private static final String PAGE_PARAM = GitLabOffsetRequest.PAGE_PARAM;
-    private static final byte ARRAY_START = '[';
     private static final String STALE_MESSAGE =
             "this page is not the latest of its walk: a walk goes forward only, so advance from the page that "
                     + "next() returned last";
@@ -92,7 +98,30 @@ public final class GitLabPagers {
         requireNonNull(request, "request");
         requireNonNull(spec, "spec");
         spec.requireSupported(request);
-        return new Session<>(executor, json, pagination, target, request, spec.type()).fetchFirst();
+        return new Session<>(executor, json, pagination, target, request, spec).fetchFirst();
+    }
+
+    /**
+     * Adds the page parameters of a request to a call that is sent once, not as a walk.
+     *
+     * @param call the call
+     * @param request the page to ask for
+     * @param kinds the kinds of request the endpoint accepts besides one without parameters
+     * @param pagination the page size of a request that names none
+     * @return new call
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the endpoint does not accept this kind of request, the request names a page
+     *     size above 100, or the query already holds a parameter that the request sets
+     */
+    public static HttpCall withPageParameters(
+            final HttpCall call,
+            final GitLabPageRequest request,
+            final Set<GitLabPageRequestKind> kinds,
+            final PaginationConfiguration pagination) {
+        requireNonNull(call, "call");
+        GitLabListSpec.requireSupported(request, kinds);
+        final int perPage = GitLabPageQueries.boundPerPage(request, pagination, PaginationConfiguration.MAX_PER_PAGE);
+        return call.withQueryValues(GitLabPageQueries.queryValues(request, call.query(), perPage, true));
     }
 
     private static final class Session<T> {
@@ -116,14 +145,14 @@ public final class GitLabPagers {
                 final PaginationConfiguration pagination,
                 final GitLabPageTarget target,
                 final GitLabPageRequest request,
-                final JsonType<List<T>> type) {
+                final GitLabListSpec<T> spec) {
             this.http = executor;
             this.json = json;
-            this.type = type;
+            this.type = spec.type();
             this.isOffsetFallbackAllowed = !(request instanceof GitLabKeysetRequest);
             this.target = target;
-            final int perPage = GitLabPageQueries.boundPerPage(request, pagination);
-            this.firstQuery = GitLabPageQueries.queryValues(request, target.query(), perPage);
+            final int perPage = GitLabPageQueries.boundPerPage(request, pagination, spec.maxPerPage());
+            this.firstQuery = GitLabPageQueries.queryValues(request, target.query(), perPage, spec.isPerPageSent());
             this.firstUri = HttpUris.resolveApiPath(http.baseUri(), target.path(), firstQuery);
             this.currentUri = firstUri;
             this.guard = new PageWalkGuard(pagination.maxPages(), firstUri);
@@ -193,9 +222,9 @@ public final class GitLabPagers {
         }
 
         private GitLabPage<T> toPage(final HttpResponse response, final int pageCount) {
-            final byte[] body = response.mapBody(bytes -> bytes, () -> new byte[0]);
-            requireJsonArray(body);
-            final List<T> items = json.decode(body, type);
+            final List<T> items = response.hasStatus(HttpStatus.NO_CONTENT)
+                    ? List.of()
+                    : ListBodies.decode(json, response.requireBodyBytes(), type);
             linkHeader = response.header(HttpHeaderNames.LINK).orElse(null);
             nextPage = fallbackPage(response);
             latestPageCount = pageCount;
@@ -208,23 +237,6 @@ public final class GitLabPagers {
                 return null;
             }
             return GitLabPageHeaders.nextPage(response);
-        }
-
-        // The mapper accepts a single value where an array is expected, so an endpoint that answers with an object
-        // would be read as a list of one defaulted item. A list response must be an array, and the body is never
-        // quoted.
-        private static void requireJsonArray(final byte[] body) {
-            int index = 0;
-            while (index < body.length && isWhitespace(body[index])) {
-                index++;
-            }
-            if (index == body.length || body[index] != ARRAY_START) {
-                throw new PaginationException("the body of a list response must be a JSON array, but it is not");
-            }
-        }
-
-        private static boolean isWhitespace(final byte value) {
-            return value == ' ' || value == '\t' || value == '\n' || value == '\r';
         }
 
         private String outsideBaseMessage(final URI link) {

@@ -20,41 +20,36 @@ final class GitLabPageQueries {
     }
 
     /**
-     * The page size to send: the one the request names, or the configured one, never more than GitLab's maximum.
+     * The page size to send: the one the request names, or the configured one, never more than {@code maxPerPage}.
      *
-     * @throws IllegalArgumentException if the request names a size above the maximum of 100
+     * @throws IllegalArgumentException if the request names a size above {@code maxPerPage}
      */
-    static int boundPerPage(final GitLabPageRequest request, final PaginationConfiguration configuration) {
+    static int boundPerPage(
+            final GitLabPageRequest request, final PaginationConfiguration configuration, final int maxPerPage) {
         requireNonNull(request, "request");
         requireNonNull(configuration, "configuration");
         final OptionalInt explicit = request.perPage();
-        return PageQueries.boundPerPage(
-                explicit.isPresent() ? explicit.getAsInt() : null, configuration, PaginationConfiguration.MAX_PER_PAGE);
+        return PageQueries.boundPerPage(explicit.isPresent() ? explicit.getAsInt() : null, configuration, maxPerPage);
     }
 
     /**
-     * The base query, then the page parameters of the request, then the page size unless the request adds none.
+     * The base query, then the page parameters of the request, then the page size if it is sent and the request is not
+     * one without parameters.
      *
-     * @throws IllegalArgumentException if the base query already holds a parameter that the request adds, because the
-     *     two would disagree and one of them would be dropped silently
+     * @throws IllegalArgumentException if the base query already holds a parameter that the request adds
      */
     static Map<String, List<String>> queryValues(
-            final GitLabPageRequest request, final Map<String, List<String>> baseQuery, final int perPage) {
+            final GitLabPageRequest request,
+            final Map<String, List<String>> baseQuery,
+            final int perPage,
+            final boolean isPerPageSent) {
         requireNonNull(request, "request");
         requireNonNull(baseQuery, "baseQuery");
         final Map<String, String> parameters = new LinkedHashMap<>();
         request.addQuery(parameters);
-        if (!(request instanceof GitLabNoneRequest)) {
+        if (isPerPageSent && !(request instanceof GitLabNoneRequest)) {
             parameters.put(PER_PAGE, String.valueOf(perPage));
         }
-        parameters.keySet().forEach(name -> requireAbsent(baseQuery, name));
         return PageQueries.withParameters(baseQuery, parameters);
-    }
-
-    private static void requireAbsent(final Map<String, List<String>> baseQuery, final String name) {
-        if (baseQuery.containsKey(name)) {
-            throw new IllegalArgumentException("the query must not hold " + name
-                    + ": the page request sets it, so choose the page size and order on the request");
-        }
     }
 }

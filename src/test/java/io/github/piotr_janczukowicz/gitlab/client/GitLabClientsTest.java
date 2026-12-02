@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProvider;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
 import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
@@ -116,17 +115,6 @@ class GitLabClientsTest {
         final Throwable thrown = catchThrowable(() -> GitLabClients.create(AUTH, AGENT, null));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class);
-    }
-
-    @Test
-    void create_shouldRefuse_whenDefaultHeadersSetTheUserAgent() {
-        final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
-                .defaultHeaders(HttpHeaders.of("User-Agent", "other/1.0"))
-                .build();
-
-        final Throwable thrown = catchThrowable(() -> GitLabClients.create(AUTH, AGENT, configuration));
-
-        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("User-Agent");
     }
 
     @Test

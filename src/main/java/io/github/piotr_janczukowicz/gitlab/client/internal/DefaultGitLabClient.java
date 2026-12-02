@@ -117,13 +117,11 @@ public final class DefaultGitLabClient extends HttpClient implements GitLabClien
          *
          * @return the client
          * @throws NullPointerException if no user agent was set
-         * @throws IllegalArgumentException if the default headers set {@code User-Agent}
          * @throws IllegalStateException if the base URI is plain {@code http} to a remote host and that is not allowed
          */
         public DefaultGitLabClient build() {
             try {
                 final String agent = requireNonNull(userAgent, "userAgent");
-                requireNoUserAgentDefault();
                 HttpUris.requireSecureOrAllowed(configuration.baseUri(), "GitLab", configuration.allowInsecureHttp());
                 final GitLabApiBase apiBase = GitLabApiBase.of(configuration.baseUri());
                 final HttpClientConfiguration http = new HttpClientConfiguration(apiBase.apiUri(), headers(agent));
@@ -142,13 +140,6 @@ public final class DefaultGitLabClient extends HttpClient implements GitLabClien
             } catch (final RuntimeException failed) {
                 transport.close();
                 throw failed;
-            }
-        }
-
-        private void requireNoUserAgentDefault() {
-            if (configuration.defaultHeaders().get(USER_AGENT).isPresent()) {
-                throw new IllegalArgumentException(
-                        "defaultHeaders must not set " + USER_AGENT + ": it is an argument of the client");
             }
         }
 

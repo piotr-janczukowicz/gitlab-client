@@ -98,14 +98,14 @@ public enum GitLabRateLimitDetector implements RateLimitDetector {
     }
 
     private static boolean isExhausted(final HttpResponse response) {
-        final Integer remaining =
-                GitLabRateLimitHeaders.wholeNumber(response.headers(), GitLabHeaders.RATE_LIMIT_REMAINING);
-        return remaining != null && remaining == 0;
+        return response.headers().getInt(GitLabHeaders.RATE_LIMIT_REMAINING).orElse(1) == 0;
     }
 
     private static @Nullable Instant resetAfter(final HttpResponse response, final Clock clock) {
         final Instant serverNow = response.serverDate().orElseGet(clock::instant);
-        final Instant resetAt = GitLabRateLimitHeaders.epochSecond(response.headers(), GitLabHeaders.RATE_LIMIT_RESET);
-        return resetAt != null && resetAt.isAfter(serverNow) ? resetAt : null;
+        return response.headers()
+                .getEpochSecond(GitLabHeaders.RATE_LIMIT_RESET)
+                .filter(resetAt -> resetAt.isAfter(serverNow))
+                .orElse(null);
     }
 }

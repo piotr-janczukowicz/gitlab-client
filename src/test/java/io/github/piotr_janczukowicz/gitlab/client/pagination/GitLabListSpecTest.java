@@ -4,65 +4,91 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
+import io.github.piotr_janczukowicz.gitlab.pagination.GitLabKeysetRequest;
+import io.github.piotr_janczukowicz.gitlab.pagination.GitLabOffsetRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequestKind;
 import io.github.piotr_janczukowicz.json.JsonTypes;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
-import java.util.EnumSet;
-import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 @UnitTest
 class GitLabListSpecTest {
 
-    @Test
-    void offset_shouldAllowNoneAndOffsetRequests_whenCreated() {
-        final GitLabListSpec<String> spec = GitLabListSpec.offset(JsonTypes.listOf(String.class));
+    private static final GitLabListSpec<String> OFFSET = GitLabListSpec.offset(JsonTypes.listOf(String.class));
 
-        assertThat(spec.allowedKinds())
-                .containsExactlyInAnyOrder(GitLabPageRequestKind.NONE, GitLabPageRequestKind.OFFSET);
+    @Test
+    void offset_shouldAcceptPagesAndRequestsWithoutParameters_whenCreated() {
+        assertSoftly(softly -> {
+            softly.assertThat(OFFSET.allowedKinds()).containsExactly(GitLabPageRequestKind.OFFSET);
+            softly.assertThatCode(() -> OFFSET.requireSupported(GitLabPageRequest.byPage()))
+                    .doesNotThrowAnyException();
+            softly.assertThatCode(() -> OFFSET.requireSupported(GitLabPageRequest.none()))
+                    .doesNotThrowAnyException();
+        });
     }
 
     @Test
-    void requireSupported_shouldAcceptARequestOfAnAllowedKind_whenTheSpecAllowsIt() {
-        final GitLabListSpec<String> spec = GitLabListSpec.offset(JsonTypes.listOf(String.class));
+    void requireSupported_shouldNameTheKindAndTheAcceptedOnes_whenTheSpecDoesNotAllowIt() {
+        final GitLabPageRequest keyset = GitLabKeysetRequest.of("id", "asc");
 
-        final Throwable thrown = catchThrowable(() -> spec.requireSupported(GitLabPageRequest.byPage()));
-
-        assertThat(thrown).isNull();
-    }
-
-    @Test
-    void requireSupported_shouldRefuseARequestOfAnotherKind_whenTheSpecDoesNotAllowIt() {
-        final GitLabListSpec<String> spec =
-                new GitLabListSpec<>(Set.of(GitLabPageRequestKind.OFFSET), JsonTypes.listOf(String.class));
-
-        final Throwable thrown = catchThrowable(() -> spec.requireSupported(GitLabPageRequest.none()));
+        final Throwable thrown = catchThrowable(() -> OFFSET.requireSupported(keyset));
 
         assertThat(thrown)
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("NONE")
-                .hasMessageContaining("OFFSET");
+                .hasMessage(
+                        "unsupported pagination request: this list does not accept a KEYSET page request; it accepts"
+                                + " [NONE, OFFSET]");
     }
 
     @Test
-    void constructor_shouldCopyTheAllowedKinds_whenTheSourceSetChangesLater() {
-        final Set<GitLabPageRequestKind> source = EnumSet.of(GitLabPageRequestKind.OFFSET);
-        final GitLabListSpec<String> spec = new GitLabListSpec<>(source, JsonTypes.listOf(String.class));
+    void requireSupported_shouldRefuse_whenTheRequestIsNull() {
+        final Throwable thrown = catchThrowable(() -> OFFSET.requireSupported(null));
 
-        source.add(GitLabPageRequestKind.NONE);
-
-        assertThat(spec.allowedKinds()).containsExactly(GitLabPageRequestKind.OFFSET);
+        assertThat(thrown).isInstanceOf(NullPointerException.class);
     }
 
     @Test
-    void constructor_shouldRefuse_whenAnArgumentIsNull() {
-        final Throwable noKinds = catchThrowable(() -> new GitLabListSpec<>(null, JsonTypes.listOf(String.class)));
-        final Throwable noType = catchThrowable(() -> new GitLabListSpec<String>(Set.of(), null));
+    void withoutPerPage_shouldRefuseAPageSizeAndSendNone_whenCreated() {
+        final GitLabListSpec<String> unsized = OFFSET.withoutPerPage();
+        final GitLabPageRequest sized = GitLabOffsetRequest.of(1, 20);
+
+        final Throwable thrown = catchThrowable(() -> unsized.requireSupported(sized));
 
         assertSoftly(softly -> {
-            softly.assertThat(noKinds).isInstanceOf(NullPointerException.class);
-            softly.assertThat(noType).isInstanceOf(NullPointerException.class);
+            softly.assertThat(thrown)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("unsupported pagination request: this list does not accept a page size");
+            softly.assertThat(unsized.isPerPageSent()).isFalse();
+            softly.assertThat(OFFSET.isPerPageSent()).isTrue();
         });
+    }
+
+    @Test
+    void withMaxPerPage_shouldKeepTheOtherSettings_whenCreated() {
+        final GitLabListSpec<String> capped = OFFSET.withoutPerPage().withMaxPerPage(30);
+
+        assertSoftly(softly -> {
+            softly.assertThat(capped.maxPerPage()).isEqualTo(30);
+            softly.assertThat(capped.isPerPageSent()).isFalse();
+            softly.assertThat(OFFSET.maxPerPage()).isEqualTo(100);
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 101})
+    void withMaxPerPage_shouldRefuse_whenTheLimitIsOutsideTheRange(final int maxPerPage) {
+        final Throwable thrown = catchThrowable(() -> OFFSET.withMaxPerPage(maxPerPage));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("maxPerPage");
+    }
+
+    @Test
+    void offset_shouldRefuse_whenTheTypeIsNull() {
+        final Throwable thrown = catchThrowable(() -> GitLabListSpec.offset(null));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("type");
     }
 }

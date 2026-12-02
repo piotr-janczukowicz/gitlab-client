@@ -1,7 +1,5 @@
 package io.github.piotr_janczukowicz.gitlab.client;
 
-import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
-
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProvider;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
 import java.util.function.Supplier;
@@ -74,6 +72,6 @@ public final class GitLabAuthenticationProviders {
      * @throws NullPointerException at request time if {@code tokens} returns {@code null}
      */
     public static AuthenticationProvider rotatingToken(final String identity, final Supplier<String> tokens) {
-        return new RotatingTokenAuthenticationProvider(identity, requireNonNull(tokens, "tokens"));
+        return AuthenticationProviders.bearer(identity, tokens);
     }
 }

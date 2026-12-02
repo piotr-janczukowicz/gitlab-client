@@ -1,31 +1,40 @@
 package io.github.piotr_janczukowicz.gitlab.client.pagination;
 
+import static io.github.piotr_janczukowicz.util.ValidationUtils.requireBetween;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequestKind;
 import io.github.piotr_janczukowicz.json.JsonType;
+import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
 import io.github.piotr_janczukowicz.util.SetUtils;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * What one list endpoint accepts and returns: the kinds of page request it supports, and the type of the JSON array
- * that it returns. A request of another kind is refused before anything is sent, because GitLab supports some kinds
- * only on selected endpoints.
+ * What one list endpoint accepts and returns: the kinds of page request it supports, whether and up to which size it
+ * takes a page size, and the type of the JSON array that it returns. A request of another kind is refused before
+ * anything is sent, because GitLab supports some kinds only on selected endpoints.
  *
- * <p>A {@code null} argument is refused with a {@link NullPointerException}.
- *
- * @param allowedKinds the kinds of request the endpoint accepts; a copy that cannot be changed
- * @param type the type of the JSON array of items that each page returns
  * @param <T> type of an item
  */
-public record GitLabListSpec<T>(Set<GitLabPageRequestKind> allowedKinds, JsonType<List<T>> type) {
+public final class GitLabListSpec<T> {
 
-    public GitLabListSpec {
-        allowedKinds = SetUtils.copyOf(allowedKinds, "allowedKinds");
-        requireNonNull(type, "type");
+    private final Set<GitLabPageRequestKind> allowedKinds;
+    private final JsonType<List<T>> type;
+    private final boolean isPerPageSent;
+    private final int maxPerPage;
+
+    private GitLabListSpec(
+            final Set<GitLabPageRequestKind> allowedKinds,
+            final JsonType<List<T>> type,
+            final boolean isPerPageSent,
+            final int maxPerPage) {
+        this.allowedKinds = allowedKinds;
+        this.type = type;
+        this.isPerPageSent = isPerPageSent;
+        this.maxPerPage = requireBetween(maxPerPage, 1, PaginationConfiguration.MAX_PER_PAGE, "maxPerPage");
     }
 
     /**
@@ -34,9 +43,10 @@ public record GitLabListSpec<T>(Set<GitLabPageRequestKind> allowedKinds, JsonTyp
      * @param type the type of the JSON array of items
      * @return the spec
      * @param <T> type of an item
+     * @throws NullPointerException if {@code type} is {@code null}
      */
     public static <T> GitLabListSpec<T> offset(final JsonType<List<T>> type) {
-        return new GitLabListSpec<>(Set.of(GitLabPageRequestKind.NONE, GitLabPageRequestKind.OFFSET), type);
+        return array(Set.of(GitLabPageRequestKind.OFFSET), type);
     }
 
     /**
@@ -47,10 +57,40 @@ public record GitLabListSpec<T>(Set<GitLabPageRequestKind> allowedKinds, JsonTyp
      * @param type the type of the JSON array of items
      * @return the spec
      * @param <T> type of an item
+     * @throws NullPointerException if {@code type} is {@code null}
      */
     public static <T> GitLabListSpec<T> offsetAndKeyset(final JsonType<List<T>> type) {
-        return new GitLabListSpec<>(
-                Set.of(GitLabPageRequestKind.NONE, GitLabPageRequestKind.OFFSET, GitLabPageRequestKind.KEYSET), type);
+        return array(Set.of(GitLabPageRequestKind.OFFSET, GitLabPageRequestKind.KEYSET), type);
+    }
+
+    /**
+     * Copy that never sends a page size and refuses a request that names one.
+     *
+     * @return the spec
+     */
+    public GitLabListSpec<T> withoutPerPage() {
+        return new GitLabListSpec<>(allowedKinds, type, false, maxPerPage);
+    }
+
+    /**
+     * Copy with a lower limit of the page size, for an endpoint that documents one.
+     *
+     * @param maxPerPage the largest page size the endpoint accepts
+     * @return the spec
+     * @throws IllegalArgumentException if {@code maxPerPage} is outside
+     *     {@code 1..}{@value PaginationConfiguration#MAX_PER_PAGE}
+     */
+    public GitLabListSpec<T> withMaxPerPage(final int maxPerPage) {
+        return new GitLabListSpec<>(allowedKinds, type, isPerPageSent, maxPerPage);
+    }
+
+    /**
+     * The kinds of request the endpoint accepts besides {@link GitLabPageRequestKind#NONE}, which every list accepts.
+     *
+     * @return the kinds; the set cannot be changed
+     */
+    public Set<GitLabPageRequestKind> allowedKinds() {
+        return allowedKinds;
     }
 
     /**
@@ -58,13 +98,44 @@ public record GitLabListSpec<T>(Set<GitLabPageRequestKind> allowedKinds, JsonTyp
      *
      * @param request the request
      * @throws NullPointerException if {@code request} is {@code null}
-     * @throws IllegalArgumentException if the endpoint does not accept this kind of request
+     * @throws IllegalArgumentException if the endpoint does not accept this kind of request, or the request names a
+     *     page size and the endpoint takes none
      */
     public void requireSupported(final GitLabPageRequest request) {
-        final GitLabPageRequestKind kind = GitLabPageRequestKind.of(requireNonNull(request, "request"));
-        if (!allowedKinds.contains(kind)) {
-            throw new IllegalArgumentException(
-                    "this list does not accept a " + kind + " page request; it accepts " + new TreeSet<>(allowedKinds));
+        requireSupported(request, allowedKinds);
+        if (!isPerPageSent && request.perPage().isPresent()) {
+            throw new IllegalArgumentException("unsupported pagination request: this list does not accept a page size");
         }
+    }
+
+    static void requireSupported(final GitLabPageRequest request, final Set<GitLabPageRequestKind> allowed) {
+        final GitLabPageRequestKind kind = GitLabPageRequestKind.of(requireNonNull(request, "request"));
+        final Set<GitLabPageRequestKind> accepted = new TreeSet<>(requireNonNull(allowed, "allowed"));
+        accepted.add(GitLabPageRequestKind.NONE);
+        if (!accepted.contains(kind)) {
+            throw new IllegalArgumentException("unsupported pagination request: this list does not accept a " + kind
+                    + " page request; it accepts " + accepted);
+        }
+    }
+
+    JsonType<List<T>> type() {
+        return type;
+    }
+
+    boolean isPerPageSent() {
+        return isPerPageSent;
+    }
+
+    int maxPerPage() {
+        return maxPerPage;
+    }
+
+    private static <T> GitLabListSpec<T> array(
+            final Set<GitLabPageRequestKind> allowedKinds, final JsonType<List<T>> type) {
+        return new GitLabListSpec<>(
+                SetUtils.copyOf(allowedKinds, "allowedKinds"),
+                requireNonNull(type, "type"),
+                true,
+                PaginationConfiguration.MAX_PER_PAGE);
     }
 }

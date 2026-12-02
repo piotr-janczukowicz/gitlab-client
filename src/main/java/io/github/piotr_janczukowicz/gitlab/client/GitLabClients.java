@@ -42,8 +42,7 @@ public final class GitLabClients {
      * @param configuration the settings
      * @return the client; close it when the application is done with it
      * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code userAgent} is blank or not visible ASCII, or the default headers of
-     *     {@code configuration} set {@code User-Agent}
+     * @throws IllegalArgumentException if {@code userAgent} is blank or not visible ASCII
      * @throws IllegalStateException if the base URI is plain {@code http} to a remote host and the configuration does
      *     not allow that
      */

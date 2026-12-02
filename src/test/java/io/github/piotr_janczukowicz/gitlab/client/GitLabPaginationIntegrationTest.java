@@ -4,6 +4,7 @@ import static io.github.piotr_janczukowicz.http.HttpHeaderNames.CONTENT_TYPE;
 import static io.github.piotr_janczukowicz.http.HttpMethod.GET;
 import static io.github.piotr_janczukowicz.test.http.StubHttpServer.status;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.gitlab.client.pagination.GitLabListSpec;
@@ -11,6 +12,8 @@ import io.github.piotr_janczukowicz.gitlab.pagination.GitLabKeysetRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabOffsetRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPage;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;
+import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequestKind;
+import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
 import io.github.piotr_janczukowicz.json.JsonTypes;
@@ -21,6 +24,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 
@@ -32,6 +36,9 @@ class GitLabPaginationIntegrationTest {
 
     @RegisterExtension
     static final StubHttpServer HTTP = new StubHttpServer();
+
+    private static final GitLabListSpec<Issue> SPEC = GitLabListSpec.offset(JsonTypes.listOf(Issue.class));
+    private static final String NUMBERED_PATH = "/api/v4/projects/1/issues";
 
     record Issue(long id, String title) {}
 
@@ -49,6 +56,14 @@ class GitLabPaginationIntegrationTest {
                 final String project, final GitLabPageRequest request, final GitLabListSpec<Issue> spec)
                 throws IOException {
             return pageList(ISSUES, Map.of("state", "opened"), request, spec, project);
+        }
+
+        GitLabPage<Issue> issuesOf(final Map<String, List<String>> query) throws IOException {
+            return listValues(ISSUES, query, GitLabPageRequest.byPage(), SPEC, 1);
+        }
+
+        GitLabPage<Issue> issues(final HttpHeaders headers) throws IOException {
+            return list(ISSUES, Map.of(), GitLabPageRequest.byPage(), SPEC, headers, 1);
         }
     }
 
@@ -81,6 +96,85 @@ class GitLabPaginationIntegrationTest {
         HTTP.verifyRequested(GET, ISSUES_PATH, 3);
         HTTP.verifyQueryParam(GET, ISSUES_PATH, "state", "opened");
         HTTP.verifyQueryParam(GET, ISSUES_PATH, "per_page", "2");
+    }
+
+    @Test
+    void listValues_shouldRepeatTheParameter_whenItHasSeveralValues() throws IOException {
+        HTTP.stub(GET, NUMBERED_PATH, json("[{\"id\":1,\"title\":\"a\"}]"));
+
+        final List<Issue> issues;
+        try (GitLabClient client = client()) {
+            issues = new IssuesApi(GitLabCaller.of(client))
+                    .issuesOf(Map.of("iids[]", List.of("1", "2")))
+                    .items();
+        }
+
+        assertThat(issues).hasSize(1);
+        HTTP.verifyQueryParam(GET, NUMBERED_PATH, "iids[]", "1");
+        HTTP.verifyQueryParam(GET, NUMBERED_PATH, "iids[]", "2");
+    }
+
+    @Test
+    void list_shouldSendTheHeaders_whenTheListHasItsOwn() throws IOException {
+        HTTP.stub(GET, NUMBERED_PATH, json("[]"));
+
+        try (GitLabClient client = client()) {
+            new IssuesApi(GitLabCaller.of(client)).issues(HttpHeaders.of("Accept", "application/vnd.test+json"));
+        }
+
+        HTTP.verifyHeader(GET, NUMBERED_PATH, "Accept", "application/vnd.test+json");
+    }
+
+    @Test
+    void list_shouldSendNoPageSize_whenTheSpecHasNone() throws IOException {
+        HTTP.stub(GET, NUMBERED_PATH, json("[]"));
+
+        try (GitLabClient client = client()) {
+            new IssuesApi(GitLabCaller.of(client)).issues("1", GitLabPageRequest.byPage(), SPEC.withoutPerPage());
+        }
+
+        HTTP.verifyQueryParam(GET, NUMBERED_PATH, "page", "1");
+        HTTP.verifyNoQueryParam(GET, NUMBERED_PATH, "per_page");
+    }
+
+    @Test
+    void list_shouldSendTheLimitOfTheSpec_whenItIsBelowTheConfiguredSize() throws IOException {
+        HTTP.stub(GET, NUMBERED_PATH, json("[]"));
+
+        try (GitLabClient client = client()) {
+            new IssuesApi(GitLabCaller.of(client)).issues("1", GitLabPageRequest.byPage(), SPEC.withMaxPerPage(20));
+        }
+
+        HTTP.verifyQueryParam(GET, NUMBERED_PATH, "per_page", "20");
+    }
+
+    @Test
+    void pageParameters_shouldAddThePageAndItsSize_whenTheKindIsAccepted() {
+        final HttpCall call;
+        try (GitLabClient client = client()) {
+            call = GitLabCaller.of(client)
+                    .pageParameters(
+                            HttpCall.get("/wrapped"),
+                            GitLabOffsetRequest.of(3, 5),
+                            Set.of(GitLabPageRequestKind.OFFSET));
+        }
+
+        assertThat(call.query()).isEqualTo(Map.of("page", List.of("3"), "per_page", List.of("5")));
+    }
+
+    @Test
+    void pageParameters_shouldRefuse_whenTheKindIsNotAccepted() {
+        try (GitLabClient client = client()) {
+            final GitLabCaller caller = GitLabCaller.of(client);
+            final HttpCall call = HttpCall.get("/wrapped");
+
+            final Throwable thrown = catchThrowable(
+                    () -> caller.pageParameters(call, GitLabOffsetRequest.of(3), Set.of(GitLabPageRequestKind.KEYSET)));
+
+            assertThat(thrown)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("does not accept a OFFSET page request");
+        }
     }
 
     @Test

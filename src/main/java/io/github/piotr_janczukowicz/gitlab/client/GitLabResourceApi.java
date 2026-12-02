@@ -5,8 +5,7 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import io.github.piotr_janczukowicz.gitlab.client.pagination.GitLabListSpec;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPage;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;
-import io.github.piotr_janczukowicz.http.HttpResponse;
-import io.github.piotr_janczukowicz.http.client.HttpCall;
+import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.client.HttpResourceApi;
 import io.github.piotr_janczukowicz.json.JsonType;
 import io.github.piotr_janczukowicz.uri.PathTemplate;
@@ -31,8 +30,8 @@ public abstract class GitLabResourceApi extends HttpResourceApi {
      * @throws NullPointerException if {@code caller} is {@code null}
      */
     protected GitLabResourceApi(final GitLabCaller caller) {
-        super();
-        this.caller = requireNonNull(caller, "caller");
+        super(caller);
+        this.caller = caller;
     }
 
     /**
@@ -55,9 +54,6 @@ public abstract class GitLabResourceApi extends HttpResourceApi {
             final JsonType<List<T>> type,
             final Object... values)
             throws IOException {
-        requireNonNull(path, "path");
-        requireNonNull(request, "request");
-        requireNonNull(type, "type");
         return pageList(path, query, request, GitLabListSpec.offset(type), values);
     }
 
@@ -90,17 +86,58 @@ public abstract class GitLabResourceApi extends HttpResourceApi {
     }
 
     /**
-     * Sends {@code call} and returns the body of the answer as text, decoded with the charset of its content type
-     * (UTF-8 when it names none).
+     * Requests the first page of a list whose query repeats a parameter.
      *
-     * @param call the call to send
-     * @return the text of the body
-     * @throws NullPointerException if {@code call} is {@code null}
+     * @param path template of the path of the list
+     * @param query the query parameters of every page; it must not hold a parameter that the page request sets
+     * @param request the page to start at
+     * @param spec what the list accepts and returns
+     * @param values the values of the path template, each encoded as one path segment
+     * @return the first page; the others are requested when they are asked for
+     * @param <T> type of an item
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the list does not accept this kind of request
      * @throws IOException if the request fails
      */
-    protected final String fetchText(final HttpCall call) throws IOException {
-        requireNonNull(call, "call");
-        final HttpResponse response = caller.send(call);
-        return new String(response.requireBodyBytes(), response.charset());
+    protected final <T> GitLabPage<T> listValues(
+            final PathTemplate path,
+            final Map<String, List<String>> query,
+            final GitLabPageRequest request,
+            final GitLabListSpec<T> spec,
+            final Object... values)
+            throws IOException {
+        requireNonNull(path, "path");
+        requireNonNull(request, "request");
+        requireNonNull(spec, "spec");
+        return caller.list(get(path, values).withQueryValues(query), request, spec);
+    }
+
+    /**
+     * Requests the first page of a list with headers of its own.
+     *
+     * @param path template of the path of the list
+     * @param query the query parameters of every page; it must not hold a parameter that the page request sets
+     * @param request the page to start at
+     * @param spec what the list accepts and returns
+     * @param overlayHeaders headers of every page request
+     * @param values the values of the path template, each encoded as one path segment
+     * @return the first page; the others are requested when they are asked for
+     * @param <T> type of an item
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the list does not accept this kind of request
+     * @throws IOException if the request fails
+     */
+    protected final <T> GitLabPage<T> list(
+            final PathTemplate path,
+            final Map<String, String> query,
+            final GitLabPageRequest request,
+            final GitLabListSpec<T> spec,
+            final HttpHeaders overlayHeaders,
+            final Object... values)
+            throws IOException {
+        requireNonNull(path, "path");
+        requireNonNull(request, "request");
+        requireNonNull(spec, "spec");
+        return caller.list(get(path, values).withQuery(query).withHeaders(overlayHeaders), request, spec);
     }
 }

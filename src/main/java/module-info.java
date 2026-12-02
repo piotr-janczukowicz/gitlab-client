@@ -18,14 +18,4 @@ module io.github.piotr_janczukowicz.gitlabclient {
     exports io.github.piotr_janczukowicz.gitlab.client.ratelimit;
     exports io.github.piotr_janczukowicz.gitlab.json;
     exports io.github.piotr_janczukowicz.gitlab.pagination;
-
-    opens io.github.piotr_janczukowicz.gitlab.client to
-            tools.jackson.databind,
-            common.core;
-    opens io.github.piotr_janczukowicz.gitlab.client.pagination to
-            tools.jackson.databind,
-            common.core;
-    opens io.github.piotr_janczukowicz.gitlab.json to
-            tools.jackson.databind,
-            common.core;
 }

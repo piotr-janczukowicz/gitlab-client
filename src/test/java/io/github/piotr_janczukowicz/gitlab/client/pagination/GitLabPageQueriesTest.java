@@ -25,7 +25,7 @@ class GitLabPageQueriesTest {
         final PaginationConfiguration configuration =
                 PaginationConfiguration.builder().perPage(40).build();
 
-        final int perPage = GitLabPageQueries.boundPerPage(GitLabPageRequest.byPage(), configuration);
+        final int perPage = GitLabPageQueries.boundPerPage(GitLabPageRequest.byPage(), configuration, 100);
 
         assertThat(perPage).isEqualTo(40);
     }
@@ -35,7 +35,7 @@ class GitLabPageQueriesTest {
         final PaginationConfiguration configuration =
                 PaginationConfiguration.builder().perPage(40).build();
 
-        final int perPage = GitLabPageQueries.boundPerPage(GitLabOffsetRequest.of(2, 7), configuration);
+        final int perPage = GitLabPageQueries.boundPerPage(GitLabOffsetRequest.of(2, 7), configuration, 100);
 
         assertThat(perPage).isEqualTo(7);
     }
@@ -44,10 +44,28 @@ class GitLabPageQueriesTest {
     void boundPerPage_shouldRefuse_whenTheExplicitSizeIsAboveTheMaximum() {
         final PaginationConfiguration configuration = PaginationConfiguration.defaults();
 
-        final Throwable thrown =
-                catchThrowable(() -> GitLabPageQueries.boundPerPage(GitLabOffsetRequest.of(1, 101), configuration));
+        final Throwable thrown = catchThrowable(
+                () -> GitLabPageQueries.boundPerPage(GitLabOffsetRequest.of(1, 101), configuration, 100));
 
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("100");
+    }
+
+    @Test
+    void boundPerPage_shouldRefuse_whenTheExplicitSizeIsAboveTheMaximumOfTheList() {
+        final PaginationConfiguration configuration = PaginationConfiguration.defaults();
+
+        final Throwable thrown =
+                catchThrowable(() -> GitLabPageQueries.boundPerPage(GitLabOffsetRequest.of(1, 51), configuration, 50));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("50");
+    }
+
+    @Test
+    void queryValues_shouldLeaveThePageSizeOut_whenItIsNotSent() {
+        final Map<String, List<String>> query =
+                GitLabPageQueries.queryValues(GitLabOffsetRequest.of(2), Map.of(), 25, false);
+
+        assertThat(query).containsOnlyKeys("page");
     }
 
     @Test
@@ -55,7 +73,8 @@ class GitLabPageQueriesTest {
         final Map<String, List<String>> base = new LinkedHashMap<>();
         base.put("state", List.of("opened"));
 
-        final Map<String, List<String>> query = GitLabPageQueries.queryValues(GitLabOffsetRequest.of(4), base, 25);
+        final Map<String, List<String>> query =
+                GitLabPageQueries.queryValues(GitLabOffsetRequest.of(4), base, 25, true);
 
         assertSoftly(softly -> {
             softly.assertThat(query.keySet()).containsExactly("state", "page", "per_page");
@@ -68,7 +87,7 @@ class GitLabPageQueriesTest {
     @Test
     void queryValues_shouldAddNothing_whenTheRequestSetsNone() {
         final Map<String, List<String>> query =
-                GitLabPageQueries.queryValues(GitLabPageRequest.none(), Map.of("owned", List.of("true")), 25);
+                GitLabPageQueries.queryValues(GitLabPageRequest.none(), Map.of("owned", List.of("true")), 25, true);
 
         assertThat(query).containsOnlyKeys("owned");
     }
@@ -79,7 +98,7 @@ class GitLabPageQueriesTest {
         final Map<String, List<String>> base = Map.of(name, List.of("9"));
 
         final Throwable thrown =
-                catchThrowable(() -> GitLabPageQueries.queryValues(GitLabOffsetRequest.of(2), base, 30));
+                catchThrowable(() -> GitLabPageQueries.queryValues(GitLabOffsetRequest.of(2), base, 30, true));
 
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining(name);
     }
@@ -89,8 +108,8 @@ class GitLabPageQueriesTest {
     void queryValues_shouldRefuse_whenAKeysetRequestMeetsItsParameterInTheBaseQuery(final String name) {
         final Map<String, List<String>> base = Map.of(name, List.of("x"));
 
-        final Throwable thrown =
-                catchThrowable(() -> GitLabPageQueries.queryValues(GitLabKeysetRequest.of("id", "asc"), base, 30));
+        final Throwable thrown = catchThrowable(
+                () -> GitLabPageQueries.queryValues(GitLabKeysetRequest.of("id", "asc"), base, 30, true));
 
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining(name);
     }
@@ -99,14 +118,14 @@ class GitLabPageQueriesTest {
     void queryValues_shouldKeepThePaginationParametersOfTheBaseQuery_whenTheRequestSetsNone() {
         final Map<String, List<String>> base = Map.of("page", List.of("9"), "per_page", List.of("5"));
 
-        final Map<String, List<String>> query = GitLabPageQueries.queryValues(GitLabPageRequest.none(), base, 30);
+        final Map<String, List<String>> query = GitLabPageQueries.queryValues(GitLabPageRequest.none(), base, 30, true);
 
         assertThat(query).containsOnlyKeys("page", "per_page");
     }
 
     @Test
     void queryValues_shouldRefuse_whenAnArgumentIsNull() {
-        final Throwable thrown = catchThrowable(() -> GitLabPageQueries.queryValues(null, Map.of(), 10));
+        final Throwable thrown = catchThrowable(() -> GitLabPageQueries.queryValues(null, Map.of(), 10, true));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class);
     }

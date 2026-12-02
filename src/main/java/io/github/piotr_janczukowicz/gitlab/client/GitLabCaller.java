@@ -11,6 +11,7 @@ import io.github.piotr_janczukowicz.gitlab.client.pagination.GitLabPagers;
 import io.github.piotr_janczukowicz.gitlab.json.GitLabJsonCodecs;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPage;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;
+import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequestKind;
 import io.github.piotr_janczukowicz.http.HttpMethod;
 import io.github.piotr_janczukowicz.http.MultipartFormData;
 import io.github.piotr_janczukowicz.http.client.AbstractHttpCaller;
@@ -18,6 +19,7 @@ import io.github.piotr_janczukowicz.http.client.HttpCall;
 import io.github.piotr_janczukowicz.json.JsonCodec;
 import java.io.IOException;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Sends the calls of the generated GitLab APIs through a {@link GitLabClient} and reads the JSON of the answers with
@@ -68,6 +70,22 @@ public final class GitLabCaller extends AbstractHttpCaller {
         requireNonNull(request, "request");
         requireNonNull(spec, "spec");
         return GitLabPagers.start(client, jsonCodec, client.pagination(), targetOf(call), request, spec);
+    }
+
+    /**
+     * {@code call} with the page parameters of {@code request}, for an endpoint that answers one page inside an object.
+     *
+     * @param call call to extend
+     * @param request the page to ask for
+     * @param kinds the kinds of request the endpoint accepts besides one without parameters
+     * @return new call
+     * @throws NullPointerException if an argument is {@code null}
+     * @throws IllegalArgumentException if the endpoint does not accept this kind of request, the request names a page
+     *     size above 100, or the query already holds a parameter that the request sets
+     */
+    public HttpCall pageParameters(
+            final HttpCall call, final GitLabPageRequest request, final Set<GitLabPageRequestKind> kinds) {
+        return GitLabPagers.withPageParameters(call, request, kinds, client.pagination());
     }
 
     /**

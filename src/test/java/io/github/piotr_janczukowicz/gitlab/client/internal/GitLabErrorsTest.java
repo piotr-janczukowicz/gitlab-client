@@ -85,6 +85,15 @@ class GitLabErrorsTest {
     }
 
     @Test
+    void toException_shouldReplaceInvisibleFormatting_whenTheServerSendsIt() {
+        final HttpResponse response = response(400, "{\"message\":{\"na\u202Eme\":[\"is\u200B invalid\uFEFF\"]}}");
+
+        final GitLabApiException exception = GitLabErrors.toException(HttpMethod.POST, response, URI_OF_CALL, CLOCK);
+
+        assertThat(exception).hasMessage("na me is  invalid ");
+    }
+
+    @Test
     void toException_shouldReplaceControlCharactersInFieldErrors_whenTheServerSendsThem() {
         final HttpResponse response = response(400, "{\"message\":{\"na\\nme\":[\"is\\u001b invalid\"]}}");
 

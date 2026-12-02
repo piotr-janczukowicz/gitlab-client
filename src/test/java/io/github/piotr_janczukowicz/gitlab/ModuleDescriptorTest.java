@@ -55,4 +55,12 @@ class ModuleDescriptorTest {
                         ROOT + ".json",
                         ROOT + ".pagination");
     }
+
+    @Test
+    void module_shouldOpenNoPackage_whenOpensAreListed() {
+        final ModuleDescriptor descriptor =
+                ModuleDescriptorTest.class.getModule().getDescriptor();
+
+        assertThat(descriptor.opens()).isEmpty();
+    }
 }

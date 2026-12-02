@@ -7,14 +7,19 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitListener;
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitSnapshot;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
+import io.github.piotr_janczukowicz.http.client.internal.RateLimitTracker;
+import io.github.piotr_janczukowicz.testsupport.MutableClock;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import nl.altindag.log.LogCaptor;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @UnitTest
 class GitLabRateLimitTrackerTest {
@@ -55,6 +60,48 @@ class GitLabRateLimitTrackerTest {
     }
 
     @Test
+    void observe_shouldKeepTheLaterWindow_whenAnOlderAnswerArrivesAfterIt() {
+        final GitLabRateLimitTracker tracker = new GitLabRateLimitTracker(null, CLOCK);
+        tracker.observe(headers("60", "1", "1609844400", "throttle_authenticated_api"));
+        tracker.observe(headers("60", "59", "1609844460", "throttle_authenticated_api"));
+
+        tracker.observe(headers("60", "2", "1609844400", "throttle_authenticated_api"));
+
+        assertThat(tracker.last())
+                .hasValueSatisfying(snapshot -> assertThat(snapshot.remaining()).isEqualTo(59));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"60, 32, 32", "50, 33, 33"})
+    void observe_shouldReplaceTheSnapshot_whenACountOfTheSameWindowChanges(
+            final String limit, final String remaining, final int expected) {
+        final GitLabRateLimitTracker tracker = new GitLabRateLimitTracker(null, CLOCK);
+        tracker.observe(headers("60", "33", "1609844400", null));
+
+        tracker.observe(headers(limit, remaining, "1609844400", null));
+
+        assertThat(tracker.last())
+                .hasValueSatisfying(snapshot -> assertSoftly(softly -> {
+                    softly.assertThat(snapshot.remaining()).isEqualTo(expected);
+                    softly.assertThat(String.valueOf(snapshot.limit())).isEqualTo(limit);
+                }));
+    }
+
+    @Test
+    void observe_shouldKeepTheFirstObservation_whenTheQuotaIsUnchanged() {
+        final MutableClock clock = new MutableClock(NOW);
+        final GitLabRateLimitTracker tracker = new GitLabRateLimitTracker(null, clock);
+        tracker.observe(headers("60", "33", "1609844400", null));
+        clock.advance(Duration.ofSeconds(1));
+
+        tracker.observe(headers("60", "33", "1609844400", null));
+
+        assertThat(tracker.last())
+                .hasValueSatisfying(
+                        snapshot -> assertThat(snapshot.observedAt()).isEqualTo(NOW));
+    }
+
+    @Test
     void observe_shouldKeepThePreviousSnapshot_whenTheResponseHasNoRateLimitHeaders() {
         final GitLabRateLimitTracker tracker = new GitLabRateLimitTracker(null, CLOCK);
         tracker.observe(headers("60", "33", "1609844400", null));
@@ -84,7 +131,7 @@ class GitLabRateLimitTrackerTest {
         };
         final GitLabRateLimitTracker tracker = new GitLabRateLimitTracker(failing, CLOCK);
 
-        try (LogCaptor logs = LogCaptor.forClass(GitLabRateLimitTracker.class)) {
+        try (LogCaptor logs = LogCaptor.forClass(RateLimitTracker.class)) {
             final Throwable thrown = catchThrowable(() -> tracker.observe(headers("60", "33", "1609844400", null)));
 
             assertSoftly(softly -> {

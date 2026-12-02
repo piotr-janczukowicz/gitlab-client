@@ -1,11 +1,13 @@
 package io.github.piotr_janczukowicz.gitlab.client.exception;
 
+import io.github.piotr_janczukowicz.gitlab.GitLabHeaders;
 import io.github.piotr_janczukowicz.http.HttpErrorBodies;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.HttpMethod;
 import io.github.piotr_janczukowicz.http.client.HttpException;
 import java.io.Serial;
 import java.net.URI;
+import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -25,6 +27,9 @@ public sealed class GitLabApiException extends HttpException
     @Serial
     private static final long serialVersionUID = 1L;
 
+    // Kept apart from the transient headers: a correlation id is not sensitive and is what GitLab support asks for.
+    private final @Nullable String requestId;
+
     /**
      * Describes a failed response.
      *
@@ -43,5 +48,15 @@ public sealed class GitLabApiException extends HttpException
             final @Nullable HttpMethod method,
             final @Nullable URI uri) {
         super(statusCode, HttpErrorBodies.truncated(message), rawBody, headers, method, uri);
+        this.requestId = headers.get(GitLabHeaders.REQUEST_ID).orElse(null);
+    }
+
+    /**
+     * {@code X-Request-Id} when present. Unlike {@link #headers()}, it survives Java serialization.
+     *
+     * @return request id, or empty
+     */
+    public Optional<String> requestId() {
+        return Optional.ofNullable(requestId);
     }
 }

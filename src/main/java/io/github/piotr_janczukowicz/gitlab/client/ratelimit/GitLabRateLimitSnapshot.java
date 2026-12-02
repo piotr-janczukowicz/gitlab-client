@@ -33,6 +33,8 @@ public record GitLabRateLimitSnapshot(
     @Serial
     private static final long serialVersionUID = 1L;
 
+    private static final int ABSENT = -1;
+
     public GitLabRateLimitSnapshot {
         requireAtLeast(limit, 0, "limit");
         requireAtLeast(remaining, 0, "remaining");
@@ -52,15 +54,15 @@ public record GitLabRateLimitSnapshot(
     public static Optional<GitLabRateLimitSnapshot> from(final HttpHeaders headers, final Instant observedAt) {
         requireNonNull(headers, "headers");
         requireNonNull(observedAt, "observedAt");
-        final Integer limit = GitLabRateLimitHeaders.wholeNumber(headers, GitLabHeaders.RATE_LIMIT_LIMIT);
-        final Integer remaining = GitLabRateLimitHeaders.wholeNumber(headers, GitLabHeaders.RATE_LIMIT_REMAINING);
-        final Instant resetAt = GitLabRateLimitHeaders.epochSecond(headers, GitLabHeaders.RATE_LIMIT_RESET);
-        if (limit == null || remaining == null || resetAt == null || limit < 0 || remaining < 0) {
+        final int limit = headers.getInt(GitLabHeaders.RATE_LIMIT_LIMIT).orElse(ABSENT);
+        final int remaining = headers.getInt(GitLabHeaders.RATE_LIMIT_REMAINING).orElse(ABSENT);
+        final Optional<Instant> resetAt = headers.getEpochSecond(GitLabHeaders.RATE_LIMIT_RESET);
+        if (limit < 0 || remaining < 0 || resetAt.isEmpty()) {
             return Optional.empty();
         }
         final String name = StringUtils.stripToNull(
                 headers.get(GitLabHeaders.RATE_LIMIT_NAME).orElse(null));
-        return Optional.of(new GitLabRateLimitSnapshot(limit, remaining, resetAt, name, observedAt));
+        return Optional.of(new GitLabRateLimitSnapshot(limit, remaining, resetAt.get(), name, observedAt));
     }
 
     /**
