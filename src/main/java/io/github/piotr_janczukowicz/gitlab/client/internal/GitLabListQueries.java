@@ -58,7 +58,7 @@ public final class GitLabListQueries {
         requireNonNull(request, "request");
         final Map<String, String> parameters = new LinkedHashMap<>();
         request.addQuery(parameters);
-        final int firstPage = request instanceof final GitLabOffsetRequest offset ? offset.page() : 1;
+        final int firstPage = request instanceof final GitLabOffsetRequest numbered ? numbered.page() : 1;
         return new PageQuery(parameters, request.perPage(), request instanceof GitLabNoneRequest, firstPage);
     }
 }
