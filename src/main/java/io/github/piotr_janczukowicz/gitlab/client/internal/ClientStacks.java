@@ -77,7 +77,9 @@ public final class ClientStacks {
                 configuration.mutationInterval(),
                 configuration.conditionalCache(),
                 CONDITIONAL_CACHE_VARYING_HEADERS,
-                retrying::apply);
+                retrying::apply,
+                "GitLab",
+                configuration.baseUri());
         try {
             return DefaultGitLabClient.builder(stack, configuration, auth).userAgent(userAgent);
         } catch (final RuntimeException rejected) {

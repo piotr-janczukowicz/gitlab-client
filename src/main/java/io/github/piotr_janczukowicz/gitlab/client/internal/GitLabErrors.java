@@ -15,19 +15,18 @@ import io.github.piotr_janczukowicz.gitlab.json.GitLabJsonCodecs;
 import io.github.piotr_janczukowicz.http.HttpErrorBodies;
 import io.github.piotr_janczukowicz.http.HttpMethod;
 import io.github.piotr_janczukowicz.http.HttpResponse;
+import io.github.piotr_janczukowicz.http.client.internal.ErrorBodyReader;
+import io.github.piotr_janczukowicz.http.client.internal.ErrorBodyReader.ErrorBody;
 import io.github.piotr_janczukowicz.json.JsonCodec;
 import io.github.piotr_janczukowicz.util.DateTimeUtils;
 import io.github.piotr_janczukowicz.util.StringUtils;
 import io.github.piotr_janczukowicz.util.ValidationUtils;
 import java.net.URI;
-import java.nio.charset.Charset;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Turns a failed GitLab response into the exception of its status. The status decides the type and never the message,
@@ -39,10 +38,6 @@ import org.slf4j.LoggerFactory;
  * {@link GitLabApiException}.
  */
 final class GitLabErrors {
-
-    static final int MAX_JSON_BYTES = 1_048_576;
-
-    private static final Logger LOG = LoggerFactory.getLogger(GitLabErrors.class);
 
     private static final JsonCodec CODEC = GitLabJsonCodecs.defaults();
 
@@ -65,8 +60,11 @@ final class GitLabErrors {
         requireNonNull(clock, "clock");
 
         final int status = response.statusCode();
-        final ParsedError parsed =
-                response.mapBody(bytes -> parse(bytes, status, response.charset()), () -> absent(status));
+        final ErrorBody<GitLabErrorBody> read = ErrorBodyReader.read(response, CODEC, GitLabErrorBody.class, "GitLab");
+        final GitLabErrorBody body = read.body();
+        final ParsedError parsed = body == null
+                ? new ParsedError(read.fallbackMessage(), List.of(), read.rawBody())
+                : fromBody(body, read.fallbackMessage(), read.rawBody());
         final Failure failure = new Failure(response, parsed, method, requestUri, clock);
         return switch (status) {
             case UNAUTHORIZED -> failure.unauthorized();
@@ -79,44 +77,18 @@ final class GitLabErrors {
         };
     }
 
-    private static ParsedError absent(final int status) {
-        return new ParsedError(fallbackMessage(status), List.of(), null);
-    }
-
-    private static ParsedError parse(final byte[] bytes, final int status, final Charset charset) {
-        final String rawBody = HttpErrorBodies.decodeBounded(bytes, charset);
-        if (bytes.length == 0 || bytes.length > MAX_JSON_BYTES) {
-            LOG.atDebug()
-                    .setMessage("HTTP {} error body of {} bytes is not parsed as a GitLab error object")
-                    .addArgument(status)
-                    .addArgument(bytes.length)
-                    .log();
-            return new ParsedError(fallbackMessage(status), List.of(), rawBody);
-        }
-        try {
-            return fromBody(CODEC.decode(bytes, GitLabErrorBody.class), status, rawBody);
-        } catch (final RuntimeException unused) {
-            LOG.atDebug()
-                    .setMessage("HTTP {} error body of {} bytes is not a GitLab error object ({}); using the status")
-                    .addArgument(status)
-                    .addArgument(bytes.length)
-                    .addArgument(unused.getClass().getName())
-                    .log();
-            return new ParsedError(fallbackMessage(status), List.of(), rawBody);
-        }
-    }
-
-    private static ParsedError fromBody(final GitLabErrorBody body, final int status, final String rawBody) {
+    private static ParsedError fromBody(
+            final GitLabErrorBody body, final String fallbackMessage, final @Nullable String rawBody) {
         final List<GitLabValidationError> errors = body.fieldErrors().stream()
                 .map(field -> new GitLabValidationError(
                         HttpErrorBodies.scrubbed(field.field()),
                         field.messages().stream().map(HttpErrorBodies::scrubbed).toList()))
                 .toList();
-        return new ParsedError(HttpErrorBodies.scrubbed(messageOf(body, errors, status)), errors, rawBody);
+        return new ParsedError(HttpErrorBodies.scrubbed(messageOf(body, errors, fallbackMessage)), errors, rawBody);
     }
 
     private static String messageOf(
-            final GitLabErrorBody body, final List<GitLabValidationError> errors, final int status) {
+            final GitLabErrorBody body, final List<GitLabValidationError> errors, final String fallbackMessage) {
         final String message = body.message();
         if (message != null && !StringUtils.isBlank(message)) {
             return message;
@@ -129,15 +101,11 @@ final class GitLabErrors {
             return description;
         }
         final String error = body.error();
-        return error == null || StringUtils.isBlank(error) ? fallbackMessage(status) : error;
+        return error == null || StringUtils.isBlank(error) ? fallbackMessage : error;
     }
 
     private static String describe(final GitLabValidationError error) {
         return error.field() + " " + String.join(", ", error.messages());
-    }
-
-    private static String fallbackMessage(final int status) {
-        return "GitLab API request failed with HTTP " + status;
     }
 
     private record ParsedError(

@@ -16,6 +16,7 @@ import io.github.piotr_janczukowicz.http.HttpErrorBodies;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.HttpMethod;
 import io.github.piotr_janczukowicz.http.HttpResponse;
+import io.github.piotr_janczukowicz.http.client.internal.ErrorBodyReader;
 import io.github.piotr_janczukowicz.test.http.HttpResponses;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.lang.reflect.Constructor;
@@ -227,7 +228,7 @@ class GitLabErrorsTest {
 
     @Test
     void toException_shouldNotParseAHugeBody_whenItExceedsTheLimit() {
-        final byte[] huge = new byte[GitLabErrors.MAX_JSON_BYTES + 1];
+        final byte[] huge = new byte[ErrorBodyReader.MAX_JSON_BYTES + 1];
         Arrays.fill(huge, (byte) 'a');
         final HttpResponse response = new HttpResponse(500, HttpHeaders.empty(), HttpBody.of(huge));
 
