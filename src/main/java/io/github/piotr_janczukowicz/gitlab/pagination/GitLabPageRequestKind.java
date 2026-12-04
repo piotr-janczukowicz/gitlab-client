@@ -1,5 +1,7 @@
 package io.github.piotr_janczukowicz.gitlab.pagination;
 
+import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
+
 public enum GitLabPageRequestKind {
     NONE,
 
@@ -15,10 +17,11 @@ public enum GitLabPageRequestKind {
      * @throws NullPointerException if {@code request} is {@code null}
      */
     public static GitLabPageRequestKind of(final GitLabPageRequest request) {
+        requireNonNull(request, "request");
         return switch (request) {
-            case GitLabNoneRequest ignored -> NONE;
-            case GitLabOffsetRequest ignored -> OFFSET;
-            case GitLabKeysetRequest ignored -> KEYSET;
+            case final GitLabNoneRequest ignored -> NONE;
+            case final GitLabOffsetRequest ignored -> OFFSET;
+            case final GitLabKeysetRequest ignored -> KEYSET;
         };
     }
 }

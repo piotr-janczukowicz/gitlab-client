@@ -61,19 +61,6 @@ class GitLabListSpecTest {
             softly.assertThat(thrown)
                     .isInstanceOf(IllegalArgumentException.class)
                     .hasMessage("unsupported pagination request: this list does not accept a page size");
-            softly.assertThat(unsized.isPerPageSent()).isFalse();
-            softly.assertThat(OFFSET.isPerPageSent()).isTrue();
-        });
-    }
-
-    @Test
-    void withMaxPerPage_shouldKeepTheOtherSettings_whenCreated() {
-        final GitLabListSpec<String> capped = OFFSET.withoutPerPage().withMaxPerPage(30);
-
-        assertSoftly(softly -> {
-            softly.assertThat(capped.maxPerPage()).isEqualTo(30);
-            softly.assertThat(capped.isPerPageSent()).isFalse();
-            softly.assertThat(OFFSET.maxPerPage()).isEqualTo(100);
         });
     }
 

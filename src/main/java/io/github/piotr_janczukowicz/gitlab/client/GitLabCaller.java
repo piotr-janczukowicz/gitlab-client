@@ -6,8 +6,6 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNotBlank;
 import io.github.piotr_janczukowicz.gitlab.client.exception.GitLabTierException;
 import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabApiBase;
 import io.github.piotr_janczukowicz.gitlab.client.pagination.GitLabListSpec;
-import io.github.piotr_janczukowicz.gitlab.client.pagination.GitLabPageTarget;
-import io.github.piotr_janczukowicz.gitlab.client.pagination.GitLabPagers;
 import io.github.piotr_janczukowicz.gitlab.json.GitLabJsonCodecs;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPage;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;
@@ -69,7 +67,7 @@ public final class GitLabCaller extends AbstractHttpCaller {
             throws IOException {
         requireNonNull(request, "request");
         requireNonNull(spec, "spec");
-        return GitLabPagers.start(client, jsonCodec, client.pagination(), targetOf(call), request, spec);
+        return spec.firstPage(client, jsonCodec, client.pagination(), call, request);
     }
 
     /**
@@ -85,7 +83,7 @@ public final class GitLabCaller extends AbstractHttpCaller {
      */
     public HttpCall pageParameters(
             final HttpCall call, final GitLabPageRequest request, final Set<GitLabPageRequestKind> kinds) {
-        return GitLabPagers.withPageParameters(call, request, kinds, client.pagination());
+        return GitLabListSpec.pageParameters(call, request, kinds, client.pagination());
     }
 
     /**
@@ -119,16 +117,5 @@ public final class GitLabCaller extends AbstractHttpCaller {
      */
     public static GitLabCaller of(final GitLabClient client) {
         return new GitLabCaller(requireNonNull(client, "client"), GitLabJsonCodecs.defaults());
-    }
-
-    private static GitLabPageTarget targetOf(final HttpCall call) {
-        final String path = call.requirePath();
-        if (call.method() != HttpMethod.GET) {
-            throw new IllegalArgumentException("a list call must be a GET, not " + call.method());
-        }
-        if (!call.body().isAbsent()) {
-            throw new IllegalArgumentException("a list call must not have a body");
-        }
-        return new GitLabPageTarget(path, call.query(), call.headers());
     }
 }
