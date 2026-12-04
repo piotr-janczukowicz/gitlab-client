@@ -103,7 +103,7 @@ public final class GitLabListSpec<T> {
      * {@code allowedKinds}. A page reports no total.
      *
      * @param allowedKinds the kinds of request the list accepts besides one without parameters
-     * @param type the type of the JSON object
+     * @param wrapperType the type of the JSON object
      * @param items takes the array out of the object; {@code null} stands for an empty list
      * @return the spec
      * @param <T> type of an item
@@ -112,9 +112,9 @@ public final class GitLabListSpec<T> {
      */
     public static <T, W> GitLabListSpec<T> wrapped(
             final Set<GitLabPageRequestKind> allowedKinds,
-            final JsonType<W> type,
+            final JsonType<W> wrapperType,
             final Function<W, @Nullable List<T>> items) {
-        return of(allowedKinds, PageDecoders.wrapped(type, items, null));
+        return of(allowedKinds, PageDecoders.wrapped(wrapperType, items, null));
     }
 
     /**
