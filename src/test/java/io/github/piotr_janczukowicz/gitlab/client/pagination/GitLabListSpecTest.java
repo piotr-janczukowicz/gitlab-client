@@ -64,6 +64,22 @@ class GitLabListSpecTest {
         });
     }
 
+    @Test
+    void withMaxPerPage_shouldKeepTheOtherSettings_whenCreated() {
+        final GitLabListSpec<String> keyset = GitLabListSpec.offsetAndKeyset(JsonTypes.listOf(String.class));
+        final GitLabListSpec<String> capped = keyset.withoutPerPage().withMaxPerPage(30);
+        final GitLabPageRequest sized = GitLabOffsetRequest.of(1, 20);
+
+        final Throwable thrown = catchThrowable(() -> capped.requireSupported(sized));
+
+        assertSoftly(softly -> {
+            softly.assertThat(capped.allowedKinds()).isEqualTo(keyset.allowedKinds());
+            softly.assertThat(thrown)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("unsupported pagination request: this list does not accept a page size");
+        });
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {0, 101})
     void withMaxPerPage_shouldRefuse_whenTheLimitIsOutsideTheRange(final int maxPerPage) {

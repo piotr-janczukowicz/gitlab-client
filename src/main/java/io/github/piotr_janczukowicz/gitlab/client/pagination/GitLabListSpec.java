@@ -3,8 +3,8 @@ package io.github.piotr_janczukowicz.gitlab.client.pagination;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.gitlab.GitLabHeaders;
+import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabListQueries;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabKeysetRequest;
-import io.github.piotr_janczukowicz.gitlab.pagination.GitLabNoneRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabOffsetRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPage;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;
@@ -22,20 +22,17 @@ import io.github.piotr_janczukowicz.pagination.internal.NextPages;
 import io.github.piotr_janczukowicz.pagination.internal.PageBody;
 import io.github.piotr_janczukowicz.pagination.internal.PageDecoder;
 import io.github.piotr_janczukowicz.pagination.internal.PageDecoders;
-import io.github.piotr_janczukowicz.pagination.internal.PageQuery;
 import io.github.piotr_janczukowicz.pagination.internal.PageTarget;
 import java.io.IOException;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
 
 /**
  * What one list endpoint accepts and returns: the kinds of page request it supports, whether and up to which size it
- * takes a page size, and the type of the JSON array that it returns. A request of another kind is refused before
- * anything is sent, because GitLab supports some kinds only on selected endpoints.
+ * takes a page size, and how the body of a page is read. A request of another kind is refused before anything is sent,
+ * because GitLab supports some kinds only on selected endpoints.
  *
  * <p>The walk follows the {@code Link} header with {@code rel="next"} of each response and never builds a URL of its
  * own while that header is there, as GitLab asks. A response with a {@code Link} header and no {@code rel="next"} is
@@ -162,7 +159,8 @@ public final class GitLabListSpec<T> {
     }
 
     /**
-     * Requests the first page of a list; the others are requested as they are asked for.
+     * Requests the first page of a list and so starts a walk: this is the entry point that the caller uses to start
+     * one. The other pages are requested as they are asked for.
      *
      * @param executor sends the requests, with the credentials of the client
      * @param codec reads the body of each page
@@ -188,29 +186,15 @@ public final class GitLabListSpec<T> {
         requireNonNull(pagination, "pagination");
         final PageTarget target = PageTarget.of(call);
         requireSupported(request);
-        return ListWalks.start(executor, codec, pagination, target, queryOf(request), shape, next(request), this::page);
-    }
-
-    /**
-     * Adds the page parameters of a request to a call that is sent once, not as a walk.
-     *
-     * @param call the call
-     * @param request the page to ask for
-     * @param kinds the kinds of request the endpoint accepts besides one without parameters
-     * @param pagination the page size of a request that names none
-     * @return new call
-     * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if the endpoint does not accept this kind of request, the request names a page
-     *     size above 100, or the query already holds a parameter that the request sets
-     */
-    public static HttpCall pageParameters(
-            final HttpCall call,
-            final GitLabPageRequest request,
-            final Set<GitLabPageRequestKind> kinds,
-            final PaginationConfiguration pagination) {
-        ListShape.requireKind(
-                GitLabPageRequestKind.of(requireNonNull(request, "request")), GitLabPageRequestKind.NONE, kinds);
-        return ListWalks.withPageParameters(call, queryOf(request), pagination);
+        return ListWalks.start(
+                executor,
+                codec,
+                pagination,
+                target,
+                GitLabListQueries.queryOf(request),
+                shape,
+                next(request),
+                this::page);
     }
 
     private static <T> NextPage<PageBody<T, Void>> next(final GitLabPageRequest request) {
@@ -222,12 +206,6 @@ public final class GitLabListSpec<T> {
 
     private GitLabPage<T> page(final PageBody<T, Void> body, final PageWalk<GitLabPage<T>> walk, final int pageCount) {
         return new GitLabPage<>(body.items(), walk, pageCount, body.totalCount());
-    }
-
-    private static PageQuery queryOf(final GitLabPageRequest request) {
-        final Map<String, String> parameters = new LinkedHashMap<>();
-        request.addQuery(parameters);
-        return PageQuery.of(parameters, request.perPage(), request instanceof GitLabNoneRequest);
     }
 
     private static <T> GitLabListSpec<T> of(

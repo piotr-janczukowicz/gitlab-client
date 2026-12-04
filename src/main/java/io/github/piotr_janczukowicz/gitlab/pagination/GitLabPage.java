@@ -10,8 +10,9 @@ import org.jspecify.annotations.Nullable;
  * asked for, never earlier, so {@code stream().limit(n)} stops further requests.
  *
  * <p>The walk follows the {@code Link} header of each response, as GitLab asks, and falls back to {@code X-Next-Page}
- * only when a response has no {@code Link} header at all. A response with neither ends the walk. The page limit of the
- * client configuration ends it with an exception instead of stopping silently.
+ * only when a response has no {@code Link} header at all. A response with neither ends the walk. A keyset walk never
+ * falls back to {@code X-Next-Page}: the cursor of the next page exists only in the link. The page limit of the client
+ * configuration ends the walk with an exception instead of stopping silently.
  *
  * <p>Offset pagination has a limit on how deep it goes: 50,000 records by default, on endpoints that also offer keyset
  * pagination (<a href="https://docs.gitlab.com/administration/instance_limits/">instance limits</a>). A walk past it

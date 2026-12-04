@@ -5,6 +5,7 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNotBlank;
 
 import io.github.piotr_janczukowicz.gitlab.client.exception.GitLabTierException;
 import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabApiBase;
+import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabListQueries;
 import io.github.piotr_janczukowicz.gitlab.client.pagination.GitLabListSpec;
 import io.github.piotr_janczukowicz.gitlab.json.GitLabJsonCodecs;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPage;
@@ -83,7 +84,7 @@ public final class GitLabCaller extends AbstractHttpCaller {
      */
     public HttpCall pageParameters(
             final HttpCall call, final GitLabPageRequest request, final Set<GitLabPageRequestKind> kinds) {
-        return GitLabListSpec.pageParameters(call, request, kinds, client.pagination());
+        return GitLabListQueries.pageParameters(call, request, kinds, client.pagination());
     }
 
     /**

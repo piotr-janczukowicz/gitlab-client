@@ -15,6 +15,7 @@ import io.github.piotr_janczukowicz.http.HttpBody;
 import io.github.piotr_janczukowicz.http.HttpResponse;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
+import io.github.piotr_janczukowicz.json.JsonDecodeException;
 import io.github.piotr_janczukowicz.json.JsonType;
 import io.github.piotr_janczukowicz.json.JsonTypes;
 import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
@@ -27,11 +28,13 @@ import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import nl.altindag.log.LogCaptor;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -44,6 +47,8 @@ class GitLabCallerListTest {
     private static final JsonType<List<String>> STRINGS = JsonTypes.listOf(String.class);
     private static final GitLabListSpec<String> OFFSET = GitLabListSpec.offset(STRINGS);
     private static final GitLabListSpec<String> KEYSET = GitLabListSpec.offsetAndKeyset(STRINGS);
+
+    private final List<GitLabClient> clients = new ArrayList<>();
 
     @Test
     void list_shouldRefuseACallThatIsNotAGet_whenTheCallPosts() {
@@ -435,6 +440,132 @@ class GitLabCallerListTest {
     }
 
     @Test
+    void list_shouldReplaceThePageParameter_whenTheQueryHoldsOneAndTheFallbackFollowsTheHeader() throws IOException {
+        final ScriptedTransport script =
+                ScriptedTransport.replying(page("[\"a\"]", "X-Next-Page", "4"), page("[\"b\"]"));
+        final HttpCall call = HttpCall.get("/projects").withQuery(Map.of("page", "3"));
+
+        final List<String> items =
+                list(script, call, GitLabPageRequest.none(), OFFSET, 100).all();
+
+        assertThat(items).containsExactly("a", "b");
+        assertThat(script.request(0).uri().getRawQuery()).isEqualTo("page=3");
+        assertThat(script.request(1).uri().getRawQuery()).isEqualTo("page=4");
+    }
+
+    @Test
+    void list_shouldKeepTheParametersOfTheLinkedPage_whenTheFallbackFollowsALinkedPage() throws IOException {
+        final ScriptedTransport script = ScriptedTransport.replying(
+                page("[\"a\"]", "Link", next(API + "/projects?page=2&per_page=100&token=ab%2Bc")),
+                page("[\"b\"]", "X-Next-Page", "3"),
+                page("[\"c\"]"));
+
+        first(script, GitLabPageRequest.byPage(), OFFSET).all();
+
+        assertThat(script.request(2).uri().getRawQuery()).isEqualTo("page=3&per_page=100&token=ab%2Bc");
+    }
+
+    @Test
+    void list_shouldKeepThePaginationParametersOfTheQuery_whenTheRequestAsksForNone() throws IOException {
+        final ScriptedTransport script = ScriptedTransport.replying(page("[\"a\"]"));
+        final HttpCall call = HttpCall.get("/projects").withQuery(Map.of("page", "9", "per_page", "5"));
+
+        list(script, call, GitLabPageRequest.none(), OFFSET, 100);
+
+        assertThat(script.request(0).uri().getRawQuery()).contains("page=9").contains("per_page=5");
+    }
+
+    @Test
+    void list_shouldResolveARelativeLinkAgainstTheFollowedLink_whenTheWalkContinues() throws IOException {
+        final ScriptedTransport script = ScriptedTransport.replying(
+                page("[\"a\"]", "Link", next(API + "/projects/first/list?page=2")),
+                page("[\"b\"]", "Link", "<more?page=3>; rel=\"next\""),
+                page("[\"c\"]"));
+
+        first(script, GitLabPageRequest.byPage(), OFFSET).all();
+
+        assertThat(script.request(2).uri()).hasToString(API + "/projects/first/more?page=3");
+    }
+
+    @Test
+    void next_shouldRemainRetryable_whenTheDecoderFailsOnTheNextPage() throws IOException {
+        final ScriptedTransport script = ScriptedTransport.replying(
+                page("[\"a\"]", "Link", next(API + "/projects?page=2&per_page=100")), page("{}"), page("[\"b\"]"));
+        final GitLabPage<String> first = first(script, GitLabPageRequest.byPage(), OFFSET);
+
+        final Throwable thrown = catchThrowable(first::next);
+        final Optional<GitLabPage<String>> second = first.next();
+
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class);
+        assertThat(second).isPresent();
+        assertThat(script.request(2).uri()).isEqualTo(script.request(1).uri());
+    }
+
+    @Test
+    void next_shouldReturnEmpty_whenTheMaxPagesAreReadAndThereIsNoNextLink() throws IOException {
+        final ScriptedTransport script = ScriptedTransport.replying(
+                page("[\"a\"]", "Link", next(API + "/projects?page=2&per_page=100")), page("[\"b\"]"));
+
+        final Optional<GitLabPage<String>> third;
+        try (GitLabClient client = client(script, 100, 2)) {
+            third = GitLabCaller.of(client)
+                    .list(HttpCall.get("/projects"), GitLabPageRequest.byPage(), OFFSET)
+                    .next()
+                    .orElseThrow()
+                    .next();
+        }
+
+        assertThat(third).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"message\":\"not a list\",\"token\":\"secret\"}", "\"text\"", "42", "null"})
+    void list_shouldFailWithoutQuotingTheBody_whenTheBodyIsNotAJsonArray(final String body) {
+        final ScriptedTransport script = ScriptedTransport.replying(page(body));
+
+        final Throwable thrown = failure(script, HttpCall.get("/projects"), GitLabPageRequest.byPage(), OFFSET);
+
+        assertThat(thrown)
+                .isInstanceOf(JsonDecodeException.class)
+                .hasMessageContaining("JSON array")
+                .hasMessageNotContaining("secret");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"[]", "  [ ]", "\r\n[]"})
+    void list_shouldReadNoItems_whenTheBodyIsAnEmptyArrayWithWhitespace(final String body) throws IOException {
+        final ScriptedTransport script = ScriptedTransport.replying(page(body));
+
+        final GitLabPage<String> first = first(script, GitLabPageRequest.byPage(), OFFSET);
+
+        assertThat(first.items()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"[\"a\"]", "  [ \"a\" ]", "\n\t[\r\n\"a\"]"})
+    void list_shouldReadTheItem_whenTheBodyIsAnArrayWithLeadingWhitespace(final String body) throws IOException {
+        final ScriptedTransport script = ScriptedTransport.replying(page(body));
+
+        final GitLabPage<String> first = first(script, GitLabPageRequest.byPage(), OFFSET);
+
+        assertThat(first.items()).containsExactly("a");
+    }
+
+    @Test
+    void list_shouldFail_whenTheArrayHoldsAnItemOfTheWrongShape() {
+        final ScriptedTransport script = ScriptedTransport.replying(page("[{\"id\":\"not a number\"}]"));
+        final GitLabListSpec<Item> spec = GitLabListSpec.offset(JsonTypes.listOf(Item.class));
+
+        final Throwable thrown;
+        try (GitLabClient client = client(script, 100)) {
+            thrown = catchThrowable(
+                    () -> GitLabCaller.of(client).list(HttpCall.get("/projects"), GitLabPageRequest.byPage(), spec));
+        }
+
+        assertThat(thrown).isInstanceOf(JsonDecodeException.class);
+    }
+
+    @Test
     void pageParameters_shouldAddThePageAndItsSize_whenTheKindIsAccepted() {
         final ScriptedTransport script = ScriptedTransport.replying();
 
@@ -470,6 +601,19 @@ class GitLabCallerListTest {
 
     private record Wrapper(List<String> items) {}
 
+    private record Item(long id) {}
+
+    @AfterEach
+    void closeClients() {
+        clients.forEach(GitLabClient::close);
+        clients.clear();
+    }
+
+    private GitLabClient open(final GitLabClient client) {
+        clients.add(client);
+        return client;
+    }
+
     private static HttpResponse page(final String json, final String... headers) {
         return HttpResponses.response(200, json, headers);
     }
@@ -478,20 +622,20 @@ class GitLabCallerListTest {
         return LinkHeaders.next(uri);
     }
 
-    private static GitLabPage<String> first(
+    private GitLabPage<String> first(
             final ScriptedTransport script, final GitLabPageRequest request, final GitLabListSpec<String> spec)
             throws IOException {
         return list(script, HttpCall.get("/projects"), request, spec, 100);
     }
 
-    private static GitLabPage<String> list(
+    private GitLabPage<String> list(
             final ScriptedTransport script,
             final HttpCall call,
             final GitLabPageRequest request,
             final GitLabListSpec<String> spec,
             final int perPage)
             throws IOException {
-        final GitLabClient client = client(script, perPage);
+        final GitLabClient client = open(client(script, perPage));
         return GitLabCaller.of(client).list(call, request, spec);
     }
 
@@ -506,6 +650,10 @@ class GitLabCallerListTest {
     }
 
     private static GitLabClient client(final ScriptedTransport script, final int perPage) {
+        return client(script, perPage, Integer.MAX_VALUE);
+    }
+
+    private static GitLabClient client(final ScriptedTransport script, final int perPage, final int maxPages) {
         return ClientStacks.assemble(
                         script.transport(),
                         AuthenticationProviders.bearer("token"),
@@ -514,6 +662,7 @@ class GitLabCallerListTest {
                                 .baseUri(BASE)
                                 .pagination(PaginationConfiguration.builder()
                                         .perPage(perPage)
+                                        .maxPages(maxPages)
                                         .build())
                                 .build(),
                         (transport, retry, detector) -> transport)
