@@ -109,11 +109,9 @@ The [user guide](docs/guide/README.md) has a chapter for each topic below.
 
 ## Disclaimer
 
-This library is the transport of the other libraries in this family, and it is mainly tested against mock servers. It is
-new and not yet proven in production. It is not affiliated with, endorsed by or sponsored by GitLab Inc.; GitLab is a
-trademark of its owner.
+**gitlab-client is tested with unit tests against recorded and mocked responses that follow the API description GitLab publishes. Verify the behavior of any operation you depend on before using it in production. This library is new and not yet proven in production.**
 
-**Verify the behavior of any call you depend on before using it in production.**
+It is not affiliated with, endorsed by or sponsored by GitLab Inc.; GitLab is a trademark of its owner.
 
 ## License
 
