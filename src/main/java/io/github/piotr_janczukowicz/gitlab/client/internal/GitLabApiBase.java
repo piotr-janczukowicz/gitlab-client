@@ -18,24 +18,24 @@ import java.util.Set;
  * not been tried against a live instance that runs under a relative URL root. Of those clients, only the Go client also
  * accepts a root that already ends in {@code /api/v4} without repeating it, as this class does.
  *
- * <p>The constructor refuses a root that is not an absolute {@code http} or {@code https} URI with a host that Java can
- * parse (a name with an underscore is not one), or that carries user info, a query or a fragment, with an
+ * <p>{@link #of(URI)} refuses a root that is not an absolute {@code http} or {@code https} URI with a host that Java
+ * can parse (a name with an underscore is not one), or that carries user info, a query or a fragment, with an
  * {@link IllegalArgumentException} that names the URI without them; {@code null} is a {@link NullPointerException}.
- *
- * @param instanceRoot root URI of the instance; a root that already ends in {@code /api/v4} is accepted and not
- *     extended again
  */
-public record GitLabApiBase(URI instanceRoot) {
+public final class GitLabApiBase {
 
     private static final String API_ROOT = "/api/v4";
     private static final String GRAPHQL_PATH = "/api/graphql";
 
-    public GitLabApiBase {
-        HttpUris.withTrailingSlash(instanceRoot, "instanceRoot");
-        if (instanceRoot.getHost() == null) {
+    private final URI uri;
+
+    private GitLabApiBase(final URI uri) {
+        HttpUris.withTrailingSlash(uri, "instanceRoot");
+        if (uri.getHost() == null) {
             throw new IllegalArgumentException("instanceRoot must have a host that Java can parse, which a name with an"
-                    + " underscore does not have: " + HttpUris.describeSafe(instanceRoot));
+                    + " underscore does not have: " + HttpUris.describeSafe(uri));
         }
+        this.uri = uri;
     }
 
     /**
@@ -44,7 +44,7 @@ public record GitLabApiBase(URI instanceRoot) {
      * @param uri root URI of the instance
      * @return the base
      * @throws NullPointerException if {@code uri} is {@code null}
-     * @throws IllegalArgumentException if {@code uri} is not an acceptable root, see {@link #GitLabApiBase(URI)}
+     * @throws IllegalArgumentException if {@code uri} is not an acceptable root, see {@link GitLabApiBase}
      */
     public static GitLabApiBase of(final URI uri) {
         return new GitLabApiBase(uri);
@@ -57,9 +57,9 @@ public record GitLabApiBase(URI instanceRoot) {
      *     URI whether or not the root already ended in {@code /api/v4}
      */
     public URI graphqlUri() {
-        final String path = withoutTrailingSlashes(instanceRoot.getRawPath());
+        final String path = withoutTrailingSlashes(uri.getRawPath());
         final String root = path.endsWith(API_ROOT) ? path.substring(0, path.length() - API_ROOT.length()) : path;
-        return URI.create(instanceRoot.getScheme() + "://" + instanceRoot.getRawAuthority() + root + GRAPHQL_PATH);
+        return URI.create(uri.getScheme() + "://" + uri.getRawAuthority() + root + GRAPHQL_PATH);
     }
 
     /**
@@ -69,9 +69,9 @@ public record GitLabApiBase(URI instanceRoot) {
      *     already ended in {@code /api/v4}
      */
     URI apiUri() {
-        final String path = withoutTrailingSlashes(instanceRoot.getRawPath());
+        final String path = withoutTrailingSlashes(uri.getRawPath());
         final String apiPath = path.endsWith(API_ROOT) ? path : path + API_ROOT;
-        return URI.create(instanceRoot.getScheme() + "://" + instanceRoot.getRawAuthority() + apiPath + "/");
+        return URI.create(uri.getScheme() + "://" + uri.getRawAuthority() + apiPath + "/");
     }
 
     /**

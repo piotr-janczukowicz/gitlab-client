@@ -122,19 +122,6 @@ public final class DefaultGitLabClient extends HttpClient implements GitLabClien
         }
 
         /**
-         * Clock that stamps the rate-limit quota of each response, see {@link GitLabClient#lastRateLimit()}. Defaults
-         * to {@link Clock#systemUTC()}.
-         *
-         * @param clock clock that stamps each observed quota
-         * @return this builder
-         * @throws NullPointerException if {@code clock} is {@code null}
-         */
-        public Builder clock(final Clock clock) {
-            this.clock = requireNonNull(clock, "clock");
-            return this;
-        }
-
-        /**
          * Builds the client. If that fails, the transport is closed, because no client owns it yet.
          *
          * @return the client
@@ -150,6 +137,19 @@ public final class DefaultGitLabClient extends HttpClient implements GitLabClien
                     userAgent,
                     this::describe,
                     this::construct);
+        }
+
+        /**
+         * Clock that stamps the rate-limit quota of each response, see {@link GitLabClient#lastRateLimit()}. Defaults
+         * to {@link Clock#systemUTC()}.
+         *
+         * @param clock clock that stamps each observed quota
+         * @return this builder
+         * @throws NullPointerException if {@code clock} is {@code null}
+         */
+        Builder clock(final Clock clock) {
+            this.clock = requireNonNull(clock, "clock");
+            return this;
         }
 
         private String describe() {
