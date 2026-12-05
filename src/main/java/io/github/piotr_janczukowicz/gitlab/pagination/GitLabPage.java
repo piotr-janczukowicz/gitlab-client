@@ -14,9 +14,9 @@ import org.jspecify.annotations.Nullable;
  * falls back to {@code X-Next-Page}: the cursor of the next page exists only in the link. The page limit of the client
  * configuration ends the walk with an exception instead of stopping silently.
  *
- * <p>Offset pagination has a limit on how deep it goes: 50,000 records by default, on endpoints that also offer keyset
- * pagination (<a href="https://docs.gitlab.com/administration/instance_limits/">instance limits</a>). A walk past it
- * fails partway with GitLab's own error, and keyset pagination is the way past it.
+ * <p>Pagination by page number has a limit on how deep it goes: 50,000 records by default, on endpoints that also offer
+ * keyset pagination (<a href="https://docs.gitlab.com/administration/instance_limits/">instance limits</a>). A walk
+ * past it fails partway with GitLab's own error, and keyset pagination is the way past it.
  *
  * <p>A page is not thread-safe to advance, and it can only advance while it is the latest page of its walk.
  *

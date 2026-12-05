@@ -14,11 +14,11 @@ import org.jspecify.annotations.Nullable;
  * @param page the page to start at, counted from one
  * @param pageSize the page size, or {@code null} to use the configured one; GitLab accepts at most 100
  */
-public record GitLabOffsetRequest(int page, @Nullable Integer pageSize) implements GitLabPageRequest {
+public record GitLabPageNumberRequest(int page, @Nullable Integer pageSize) implements GitLabPageRequest {
 
     public static final String PAGE_PARAM = "page";
 
-    public GitLabOffsetRequest {
+    public GitLabPageNumberRequest {
         requireAtLeast(page, 1, PAGE_PARAM);
         requireAtLeast(pageSize, 1, "pageSize");
     }
@@ -30,8 +30,8 @@ public record GitLabOffsetRequest(int page, @Nullable Integer pageSize) implemen
      * @return the request
      * @throws IllegalArgumentException if {@code page} is below one
      */
-    public static GitLabOffsetRequest of(final int page) {
-        return new GitLabOffsetRequest(page, null);
+    public static GitLabPageNumberRequest of(final int page) {
+        return new GitLabPageNumberRequest(page, null);
     }
 
     /**
@@ -42,8 +42,8 @@ public record GitLabOffsetRequest(int page, @Nullable Integer pageSize) implemen
      * @return the request
      * @throws IllegalArgumentException if {@code page} or {@code perPage} is below one
      */
-    public static GitLabOffsetRequest of(final int page, final int perPage) {
-        return new GitLabOffsetRequest(page, perPage);
+    public static GitLabPageNumberRequest of(final int page, final int perPage) {
+        return new GitLabPageNumberRequest(page, perPage);
     }
 
     @Override

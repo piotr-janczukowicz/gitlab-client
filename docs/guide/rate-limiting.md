@@ -23,7 +23,8 @@ GitLab answers a rate-limited request with `429`; see
 
 A wait is accepted up to `maxRateLimitWait` of `RetryConfiguration`. A longer wait is not slept: the call throws
 `GitLabRateLimitException`. A block is held for at most `maxRateLimitBlock`. Both, the number of attempts
-(`maxRateLimitAttempts`), the backoff and the jitter are options of `RetryConfiguration`:
+(`maxRateLimitAttempts`), the backoff and the jitter are options of `RetryConfiguration`. The exception gives `retryAt()`,
+`limitName()` for the throttle that refused the request, and `rateLimit()` for the quota the headers describe:
 
 ```java
 RetryConfiguration retry = RetryConfiguration.builder()

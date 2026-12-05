@@ -5,10 +5,10 @@ import java.util.OptionalInt;
 
 /**
  * Which page of a list to start at, and how big the pages are. Create one with {@link #byPage()}, {@link #none()} or
- * the factories of {@link GitLabOffsetRequest} and {@link GitLabKeysetRequest}. The walk then follows the links that
- * GitLab sends, so a request only names the first page.
+ * the factories of {@link GitLabPageNumberRequest} and {@link GitLabKeysetRequest}. The walk then follows the links
+ * that GitLab sends, so a request only names the first page.
  */
-public sealed interface GitLabPageRequest permits GitLabNoneRequest, GitLabOffsetRequest, GitLabKeysetRequest {
+public sealed interface GitLabPageRequest permits GitLabNoneRequest, GitLabPageNumberRequest, GitLabKeysetRequest {
 
     /**
      * The page size that this request asks for.
@@ -30,7 +30,7 @@ public sealed interface GitLabPageRequest permits GitLabNoneRequest, GitLabOffse
      * @return the request
      */
     static GitLabPageRequest byPage() {
-        return GitLabOffsetRequest.of(1);
+        return GitLabPageNumberRequest.of(1);
     }
 
     /**

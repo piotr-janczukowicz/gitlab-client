@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabKeysetRequest;
-import io.github.piotr_janczukowicz.gitlab.pagination.GitLabOffsetRequest;
+import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageNumberRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequestKind;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
@@ -33,8 +33,8 @@ class GitLabListQueriesTest {
     }
 
     @Test
-    void queryOf_shouldStartAtThePageOfTheRequest_whenTheRequestIsAnOffsetRequest() {
-        final PageQuery query = GitLabListQueries.queryOf(GitLabOffsetRequest.of(5, 20));
+    void queryOf_shouldStartAtThePageOfTheRequest_whenTheRequestIsAPageNumberRequest() {
+        final PageQuery query = GitLabListQueries.queryOf(GitLabPageNumberRequest.of(5, 20));
 
         assertSoftly(softly -> {
             softly.assertThat(query.firstPage()).isEqualTo(5);
@@ -72,8 +72,8 @@ class GitLabListQueriesTest {
     void pageParameters_shouldAddThePageAndItsSize_whenTheKindIsAccepted() {
         final HttpCall call = GitLabListQueries.pageParameters(
                 HttpCall.get("/projects"),
-                GitLabOffsetRequest.of(2, 30),
-                Set.of(GitLabPageRequestKind.OFFSET),
+                GitLabPageNumberRequest.of(2, 30),
+                Set.of(GitLabPageRequestKind.PAGE),
                 PaginationConfiguration.defaults());
 
         assertThat(call.query()).isEqualTo(Map.of("page", List.of("2"), "per_page", List.of("30")));
@@ -81,7 +81,7 @@ class GitLabListQueriesTest {
 
     @Test
     void pageParameters_shouldCheckTheCallBeforeTheKind_whenBothAreWrong() {
-        final Set<GitLabPageRequestKind> kinds = Set.of(GitLabPageRequestKind.OFFSET);
+        final Set<GitLabPageRequestKind> kinds = Set.of(GitLabPageRequestKind.PAGE);
         final PaginationConfiguration pagination = PaginationConfiguration.defaults();
         final GitLabPageRequest request = GitLabKeysetRequest.of("id", "asc");
 

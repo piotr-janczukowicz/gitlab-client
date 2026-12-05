@@ -5,7 +5,7 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 public enum GitLabPageRequestKind {
     NONE,
 
-    OFFSET,
+    PAGE,
 
     KEYSET;
 
@@ -20,7 +20,7 @@ public enum GitLabPageRequestKind {
         requireNonNull(request, "request");
         return switch (request) {
             case final GitLabNoneRequest ignored -> NONE;
-            case final GitLabOffsetRequest ignored -> OFFSET;
+            case final GitLabPageNumberRequest ignored -> PAGE;
             case final GitLabKeysetRequest ignored -> KEYSET;
         };
     }

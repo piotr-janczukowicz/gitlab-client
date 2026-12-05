@@ -23,6 +23,8 @@ public final class GitLabRateLimitException extends GitLabApiException {
 
     private final @Nullable Instant retryAt;
 
+    private final @Nullable String limitName;
+
     /**
      * Describes a failed response.
      *
@@ -32,6 +34,7 @@ public final class GitLabRateLimitException extends GitLabApiException {
      * @param rateLimit the quota that the rate-limit headers of the response describe, or {@code null} if they are
      *     missing or unusable
      * @param retryAt when GitLab will accept a request again, or {@code null} if the response does not say
+     * @param limitName the name of the throttle that refused the request, or {@code null} if the response names none
      * @param headers headers of the response; secrets in them are hidden when the exception is printed
      * @param method method of the request, or {@code null} if unknown
      * @param uri URI of the request, or {@code null} if unknown
@@ -42,12 +45,14 @@ public final class GitLabRateLimitException extends GitLabApiException {
             final @Nullable String rawBody,
             final @Nullable GitLabRateLimitSnapshot rateLimit,
             final @Nullable Instant retryAt,
+            final @Nullable String limitName,
             final HttpHeaders headers,
             final @Nullable HttpMethod method,
             final @Nullable URI uri) {
         super(statusCode, message, rawBody, headers, method, uri);
         this.rateLimit = rateLimit;
         this.retryAt = retryAt;
+        this.limitName = limitName;
     }
 
     /**
@@ -77,10 +82,8 @@ public final class GitLabRateLimitException extends GitLabApiException {
      *
      * @return the name, or empty if GitLab did not send one
      */
-    public Optional<String> throttle() {
-        return rateLimit()
-                .map(GitLabRateLimitSnapshot::name)
-                .filter(name -> !GitLabRateLimitSnapshot.UNKNOWN_NAME.equals(name));
+    public Optional<String> limitName() {
+        return Optional.ofNullable(limitName);
     }
 
     /**

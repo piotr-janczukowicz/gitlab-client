@@ -3,7 +3,7 @@ package io.github.piotr_janczukowicz.gitlab.client;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabNoneRequest;
-import io.github.piotr_janczukowicz.gitlab.pagination.GitLabOffsetRequest;
+import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageNumberRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequestKind;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
@@ -61,6 +61,6 @@ final class GitLabListQueries {
                 request::addQuery,
                 request.perPage(),
                 request instanceof GitLabNoneRequest,
-                request instanceof final GitLabOffsetRequest numbered ? numbered.page() : 1);
+                request instanceof final GitLabPageNumberRequest numbered ? numbered.page() : 1);
     }
 }

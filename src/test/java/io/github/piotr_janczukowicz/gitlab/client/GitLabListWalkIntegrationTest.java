@@ -8,8 +8,8 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabKeysetRequest;
-import io.github.piotr_janczukowicz.gitlab.pagination.GitLabOffsetRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPage;
+import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageNumberRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequestKind;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
@@ -36,7 +36,7 @@ class GitLabListWalkIntegrationTest {
     @RegisterExtension
     static final StubHttpServer HTTP = new StubHttpServer();
 
-    private static final GitLabListSpec<Issue> SPEC = GitLabListSpec.offset(JsonTypes.listOf(Issue.class));
+    private static final GitLabListSpec<Issue> SPEC = GitLabListSpec.pages(JsonTypes.listOf(Issue.class));
     private static final String NUMBERED_PATH = "/api/v4/projects/1/issues";
 
     record Issue(long id, String title) {}
@@ -82,8 +82,8 @@ class GitLabListWalkIntegrationTest {
         final List<Issue> issues;
         final Integer total;
         try (GitLabClient client = client()) {
-            final GitLabPage<Issue> first =
-                    new IssuesApi(GitLabCaller.of(client)).issues("group/sub/project", GitLabOffsetRequest.of(1, 2));
+            final GitLabPage<Issue> first = new IssuesApi(GitLabCaller.of(client))
+                    .issues("group/sub/project", GitLabPageNumberRequest.of(1, 2));
             total = first.totalCount();
             issues = first.all();
         }
@@ -154,8 +154,8 @@ class GitLabListWalkIntegrationTest {
             call = GitLabCaller.of(client)
                     .pageParameters(
                             HttpCall.get("/wrapped"),
-                            GitLabOffsetRequest.of(3, 5),
-                            Set.of(GitLabPageRequestKind.OFFSET));
+                            GitLabPageNumberRequest.of(3, 5),
+                            Set.of(GitLabPageRequestKind.PAGE));
         }
 
         assertThat(call.query()).isEqualTo(Map.of("page", List.of("3"), "per_page", List.of("5")));
@@ -167,12 +167,12 @@ class GitLabListWalkIntegrationTest {
             final GitLabCaller caller = GitLabCaller.of(client);
             final HttpCall call = HttpCall.get("/wrapped");
 
-            final Throwable thrown = catchThrowable(
-                    () -> caller.pageParameters(call, GitLabOffsetRequest.of(3), Set.of(GitLabPageRequestKind.KEYSET)));
+            final Throwable thrown = catchThrowable(() ->
+                    caller.pageParameters(call, GitLabPageNumberRequest.of(3), Set.of(GitLabPageRequestKind.KEYSET)));
 
             assertThat(thrown)
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("does not accept a OFFSET page request");
+                    .hasMessageContaining("does not accept a PAGE page request");
         }
     }
 
@@ -216,7 +216,7 @@ class GitLabListWalkIntegrationTest {
                     .list(
                             HttpCall.get("/projects/1/issues"),
                             GitLabKeysetRequest.of("id", "asc", 1),
-                            GitLabListSpec.offsetAndKeyset(JsonTypes.listOf(Issue.class)))
+                            GitLabListSpec.pagesAndKeyset(JsonTypes.listOf(Issue.class)))
                     .all();
         }
 
@@ -234,7 +234,7 @@ class GitLabListWalkIntegrationTest {
                     .issues(
                             "group/sub/project",
                             GitLabKeysetRequest.of("id", "asc", 1),
-                            GitLabListSpec.offsetAndKeyset(JsonTypes.listOf(Issue.class)))
+                            GitLabListSpec.pagesAndKeyset(JsonTypes.listOf(Issue.class)))
                     .all();
         }
 

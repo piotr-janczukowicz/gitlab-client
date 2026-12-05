@@ -19,6 +19,7 @@ import io.github.piotr_janczukowicz.http.client.internal.ErrorBodyReader;
 import io.github.piotr_janczukowicz.http.client.internal.ErrorBodyReader.ErrorBody;
 import io.github.piotr_janczukowicz.json.JsonCodec;
 import io.github.piotr_janczukowicz.util.DateTimeUtils;
+import io.github.piotr_janczukowicz.util.ListUtils;
 import io.github.piotr_janczukowicz.util.StringUtils;
 import io.github.piotr_janczukowicz.util.ValidationUtils;
 import java.net.URI;
@@ -111,7 +112,13 @@ final class GitLabErrors {
     private record ParsedError(
             String message,
             List<GitLabValidationError> errors,
-            @Nullable String rawBody) {}
+            @Nullable String rawBody) {
+
+        ParsedError {
+            requireNonNull(message, "message");
+            errors = ListUtils.copyOf(errors, "errors");
+        }
+    }
 
     private record Failure(HttpResponse response, ParsedError parsed, HttpMethod method, URI uri, Clock clock) {
 
@@ -139,12 +146,16 @@ final class GitLabErrors {
             final Instant now = clock.instant();
             final GitLabRateLimitSnapshot rateLimit =
                     GitLabRateLimitSnapshot.from(response.headers(), now).orElse(null);
+            final String limitName = rateLimit == null || GitLabRateLimitSnapshot.UNKNOWN_NAME.equals(rateLimit.name())
+                    ? null
+                    : rateLimit.name();
             return new GitLabRateLimitException(
                     response.statusCode(),
                     parsed.message(),
                     parsed.rawBody(),
                     rateLimit,
                     retryAt(now, rateLimit),
+                    limitName,
                     response.headers(),
                     method,
                     uri);

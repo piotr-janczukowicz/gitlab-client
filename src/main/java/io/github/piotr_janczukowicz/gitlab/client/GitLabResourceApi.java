@@ -53,7 +53,7 @@ public abstract class GitLabResourceApi extends HttpResourceApi {
             final JsonType<List<T>> type,
             final Object... values)
             throws IOException {
-        return pageList(path, query, request, GitLabListSpec.offset(type), values);
+        return pageList(path, query, request, GitLabListSpec.pages(type), values);
     }
 
     /**

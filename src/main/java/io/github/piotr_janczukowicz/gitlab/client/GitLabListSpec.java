@@ -4,8 +4,8 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.gitlab.GitLabHeaders;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabKeysetRequest;
-import io.github.piotr_janczukowicz.gitlab.pagination.GitLabOffsetRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPage;
+import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageNumberRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequestKind;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
@@ -60,8 +60,8 @@ public final class GitLabListSpec<T> {
      * @param <T> type of an item
      * @throws NullPointerException if {@code type} is {@code null}
      */
-    public static <T> GitLabListSpec<T> offset(final JsonType<List<T>> type) {
-        return array(Set.of(GitLabPageRequestKind.OFFSET), type);
+    public static <T> GitLabListSpec<T> pages(final JsonType<List<T>> type) {
+        return array(Set.of(GitLabPageRequestKind.PAGE), type);
     }
 
     /**
@@ -74,8 +74,8 @@ public final class GitLabListSpec<T> {
      * @param <T> type of an item
      * @throws NullPointerException if {@code type} is {@code null}
      */
-    public static <T> GitLabListSpec<T> offsetAndKeyset(final JsonType<List<T>> type) {
-        return array(Set.of(GitLabPageRequestKind.OFFSET, GitLabPageRequestKind.KEYSET), type);
+    public static <T> GitLabListSpec<T> pagesAndKeyset(final JsonType<List<T>> type) {
+        return array(Set.of(GitLabPageRequestKind.PAGE, GitLabPageRequestKind.KEYSET), type);
     }
 
     /**
@@ -197,7 +197,7 @@ public final class GitLabListSpec<T> {
         if (request instanceof GitLabKeysetRequest) {
             return NextPages.link();
         }
-        return NextPages.linkThenHeader(GitLabHeaders.NEXT_PAGE, GitLabOffsetRequest.PAGE_PARAM);
+        return NextPages.linkThenHeader(GitLabHeaders.NEXT_PAGE, GitLabPageNumberRequest.PAGE_PARAM);
     }
 
     private GitLabPage<T> page(final PageBody<T, Void> body, final PageWalk<GitLabPage<T>> walk, final int pageCount) {

@@ -19,7 +19,7 @@ GitLab Dedicated and self-managed GitLab, with GitLab's error mapping, tier guar
   have reached GitLab.
 - **Errors.** A failed response becomes a typed exception (`GitLabNotFoundException`, `GitLabRateLimitException`,
   `GitLabValidationException`, ...) that carries GitLab's message and validation errors.
-- **Pagination.** Offset and keyset pages are followed lazily as a `GitLabPage`, with a page limit and a guard against a
+- **Pagination.** Numbered and keyset pages are followed lazily as a `GitLabPage`, with a page limit and a guard against a
   `Link` that leaves the API.
 - **Self-managed GitLab.** The flavor comes from the host, a sub-path for a relative URL root is supported, and a call can
   be rejected before it is sent when the configured tier lacks the operation.

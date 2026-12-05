@@ -13,13 +13,13 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @UnitTest
-class GitLabOffsetRequestTest {
+class GitLabPageNumberRequestTest {
 
     @Test
     void byPage_shouldAskForTheFirstPageWithTheConfiguredSize_whenCalled() {
         final GitLabPageRequest request = GitLabPageRequest.byPage();
 
-        assertThat(request).isEqualTo(GitLabOffsetRequest.of(1));
+        assertThat(request).isEqualTo(GitLabPageNumberRequest.of(1));
     }
 
     @Test
@@ -37,24 +37,24 @@ class GitLabOffsetRequestTest {
     }
 
     @Test
-    void addQuery_shouldAddThePageNumber_whenAnOffsetRequestIsGiven() {
+    void addQuery_shouldAddThePageNumber_whenAPageNumberRequestIsGiven() {
         final Map<String, String> query = new LinkedHashMap<>();
 
-        GitLabOffsetRequest.of(3).addQuery(query);
+        GitLabPageNumberRequest.of(3).addQuery(query);
 
         assertThat(query).containsExactly(Map.entry("page", "3"));
     }
 
     @Test
     void perPage_shouldBeTheSizeOfTheRequest_whenOneWasGiven() {
-        final OptionalInt explicit = GitLabOffsetRequest.of(2, 25).perPage();
+        final OptionalInt explicit = GitLabPageNumberRequest.of(2, 25).perPage();
 
         assertThat(explicit).hasValue(25);
     }
 
     @Test
     void perPage_shouldBeEmpty_whenNoSizeWasGiven() {
-        final OptionalInt explicit = GitLabOffsetRequest.of(2).perPage();
+        final OptionalInt explicit = GitLabPageNumberRequest.of(2).perPage();
 
         assertThat(explicit).isEmpty();
     }
@@ -62,7 +62,7 @@ class GitLabOffsetRequestTest {
     @ParameterizedTest
     @ValueSource(ints = {0, -1})
     void constructor_shouldRefuse_whenThePageIsBelowOne(final int page) {
-        final Throwable thrown = catchThrowable(() -> GitLabOffsetRequest.of(page));
+        final Throwable thrown = catchThrowable(() -> GitLabPageNumberRequest.of(page));
 
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("page");
     }
@@ -70,7 +70,7 @@ class GitLabOffsetRequestTest {
     @ParameterizedTest
     @ValueSource(ints = {0, -1})
     void constructor_shouldRefuse_whenThePageSizeIsBelowOne(final int perPage) {
-        final Throwable thrown = catchThrowable(() -> GitLabOffsetRequest.of(1, perPage));
+        final Throwable thrown = catchThrowable(() -> GitLabPageNumberRequest.of(1, perPage));
 
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("pageSize");
     }
@@ -81,7 +81,7 @@ class GitLabOffsetRequestTest {
             softly.assertThat(GitLabPageRequestKind.of(GitLabPageRequest.none()))
                     .isEqualTo(GitLabPageRequestKind.NONE);
             softly.assertThat(GitLabPageRequestKind.of(GitLabPageRequest.byPage()))
-                    .isEqualTo(GitLabPageRequestKind.OFFSET);
+                    .isEqualTo(GitLabPageRequestKind.PAGE);
         });
     }
 }

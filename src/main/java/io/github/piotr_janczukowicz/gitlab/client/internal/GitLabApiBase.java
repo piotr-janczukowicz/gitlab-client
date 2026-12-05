@@ -22,6 +22,9 @@ import java.util.Set;
  * can parse (a name with an underscore is not one), or that carries user info, a query or a fragment, with an
  * {@link IllegalArgumentException} that names the URI without them; {@code null} is a {@link NullPointerException}.
  */
+// S1075: these paths are fixed parts of GitLab's API, not deployment settings; an instance
+// cannot serve them anywhere else, so a configurable parameter would only allow wrong values.
+@SuppressWarnings("java:S1075")
 public final class GitLabApiBase {
 
     private static final String API_ROOT = "/api/v4";
