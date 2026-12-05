@@ -1,6 +1,6 @@
 package io.github.piotr_janczukowicz.gitlab.client.internal;
 
-import io.github.piotr_janczukowicz.http.client.HttpOriginGuard;
+import io.github.piotr_janczukowicz.http.client.internal.HttpOriginGuard;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
 import java.net.URI;
 import java.util.Set;
