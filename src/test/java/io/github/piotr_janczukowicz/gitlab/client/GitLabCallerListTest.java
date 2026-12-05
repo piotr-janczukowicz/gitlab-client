@@ -519,7 +519,7 @@ class GitLabCallerListTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"{\"message\":\"not a list\",\"token\":\"secret\"}", "\"text\"", "42", "null"})
+    @ValueSource(strings = {"{\"message\":\"not a list\",\"token\":\"secret\"}", "\"text\"", "42", "null", " "})
     void list_shouldFailWithoutQuotingTheBody_whenTheBodyIsNotAJsonArray(final String body) {
         final ScriptedTransport script = ScriptedTransport.replying(page(body));
 
@@ -529,6 +529,15 @@ class GitLabCallerListTest {
                 .isInstanceOf(JsonDecodeException.class)
                 .hasMessageContaining("JSON array")
                 .hasMessageNotContaining("secret");
+    }
+
+    @Test
+    void list_shouldFail_whenASuccessfulAnswerHasNoBody() {
+        final ScriptedTransport script = ScriptedTransport.replying(HttpResponses.response(200, null));
+
+        final Throwable thrown = failure(script, HttpCall.get("/projects"), GitLabPageRequest.byPage(), OFFSET);
+
+        assertThat(thrown).isInstanceOf(IllegalStateException.class).hasMessageContaining("no body");
     }
 
     @ParameterizedTest
