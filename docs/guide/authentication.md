@@ -15,6 +15,16 @@ A bearer token that you replace over time comes from `AuthenticationProviders.be
 core, see below. A job token reaches only the endpoints that the project allows. Deploy tokens cannot be used with the GitLab API, and
 GitLab refuses a token sent two ways with a 400, so there is no factory for either.
 
+## Personal access tokens
+
+`GitLabAuthenticationProviders.personalToken(token)` sends `Bearer <token>`. It takes a personal, a project or a group
+access token. Give a token only the scopes the calls need, such as `read_api` for reads, and an expiry date.
+
+```java
+GitLabClient client = GitLabClients.create(
+        GitLabAuthenticationProviders.personalToken(System.getenv("GITLAB_TOKEN")), "my-app/1.0");
+```
+
 ## Rotating tokens
 
 An OAuth access token lasts two hours, and an access token can be rotated. `AuthenticationProviders.bearer(identity, tokens)` asks
@@ -29,6 +39,31 @@ AuthenticationProvider provider = AuthenticationProviders.bearer("ci-bot", refre
 - A 401 is not retried; a new token is picked up by the next request.
 - An exception that the supplier throws reaches the caller of that request unchanged. A blank token is an
   `IllegalArgumentException`, a `null` token a `NullPointerException`.
+
+## Unauthenticated access
+
+`AuthenticationProviders.none()` sends no `Authorization` header. Use it only for public data: GitLab hides most
+endpoints from unauthenticated callers and limits them per IP address. See [Rate limiting](rate-limiting.md) for how
+the client counts them.
+
+```java
+GitLabClient client = GitLabClients.create(AuthenticationProviders.none(), "my-app/1.0");
+```
+
+## Errors
+
+- `GitLabUnauthorizedException` (401): the token is missing, expired, revoked or malformed.
+- `GitLabForbiddenException` (403): the token lacks the scope or the permission the request needs, or the access is
+  blocked. A 403 is never a rate limit.
+- `GitLabNotFoundException` (404): for a private resource GitLab may answer 404 instead of 403.
+
+```java
+try {
+    return caller.fetch(HttpCall.get("/user"), Me.class);
+} catch (GitLabUnauthorizedException e) {
+    throw new IllegalStateException("Token expired or revoked, re-authenticate", e);
+}
+```
 
 ## Security
 

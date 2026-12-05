@@ -1,6 +1,6 @@
 # gitlab-client
 
-Java 21 transport for the GitLab REST API: an authenticated, retrying, rate-limit aware HTTP client for gitlab.com,
+Java 21 transport for the GitLab APIs: an authenticated, retrying, rate-limit aware HTTP client for gitlab.com,
 GitLab Dedicated and self-managed GitLab, with GitLab's error mapping, tier guard and pagination built in.
 
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.piotr-janczukowicz/gitlab-client)](https://central.sonatype.com/artifact/io.github.piotr-janczukowicz/gitlab-client)
