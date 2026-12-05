@@ -78,7 +78,9 @@ public final class GitLabRateLimitException extends GitLabApiException {
      * @return the name, or empty if GitLab did not send one
      */
     public Optional<String> throttle() {
-        return rateLimit().map(GitLabRateLimitSnapshot::name);
+        return rateLimit()
+                .map(GitLabRateLimitSnapshot::name)
+                .filter(name -> !GitLabRateLimitSnapshot.UNKNOWN_NAME.equals(name));
     }
 
     /**

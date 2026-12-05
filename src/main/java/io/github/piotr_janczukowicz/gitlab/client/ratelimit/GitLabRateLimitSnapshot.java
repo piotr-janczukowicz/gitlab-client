@@ -2,16 +2,18 @@ package io.github.piotr_janczukowicz.gitlab.client.ratelimit;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireAtLeast;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
+import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNotBlank;
 
 import io.github.piotr_janczukowicz.gitlab.GitLabHeaders;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
+import io.github.piotr_janczukowicz.http.client.internal.RateLimitHeaders;
 import io.github.piotr_janczukowicz.util.StringUtils;
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Optional;
-import org.jspecify.annotations.Nullable;
 
 /**
  * The quota that a GitLab response reports, from its {@code RateLimit-*} headers (<a
@@ -24,21 +26,26 @@ import org.jspecify.annotations.Nullable;
  * @param remaining the requests left in the window
  * @param resetAt when the quota is restored
  * @param name name of the throttle that the figures belong to, such as {@code throttle_authenticated_api}, or
- *     {@code null} if the response did not name it
+ *     {@value #UNKNOWN_NAME} if the response did not name it
  * @param observedAt when the response was received
  */
-public record GitLabRateLimitSnapshot(
-        int limit, int remaining, Instant resetAt, @Nullable String name, Instant observedAt) implements Serializable {
+public record GitLabRateLimitSnapshot(int limit, int remaining, Instant resetAt, String name, Instant observedAt)
+        implements Serializable {
+
+    /**
+     * Name of a response that carries quota headers but no {@code RateLimit-Name}. It is a name of its own, so that
+     * such a response is told apart from the quota of a named throttle.
+     */
+    public static final String UNKNOWN_NAME = "unknown";
 
     @Serial
     private static final long serialVersionUID = 1L;
-
-    private static final int ABSENT = -1;
 
     public GitLabRateLimitSnapshot {
         requireAtLeast(limit, 0, "limit");
         requireAtLeast(remaining, 0, "remaining");
         requireNonNull(resetAt, "resetAt");
+        requireNotBlank(name, "name");
         requireNonNull(observedAt, "observedAt");
     }
 
@@ -54,15 +61,20 @@ public record GitLabRateLimitSnapshot(
     public static Optional<GitLabRateLimitSnapshot> from(final HttpHeaders headers, final Instant observedAt) {
         requireNonNull(headers, "headers");
         requireNonNull(observedAt, "observedAt");
-        final int limit = headers.getInt(GitLabHeaders.RATE_LIMIT_LIMIT).orElse(ABSENT);
-        final int remaining = headers.getInt(GitLabHeaders.RATE_LIMIT_REMAINING).orElse(ABSENT);
-        final Optional<Instant> resetAt = headers.getEpochSecond(GitLabHeaders.RATE_LIMIT_RESET);
-        if (limit < 0 || remaining < 0 || resetAt.isEmpty()) {
+        final Optional<RateLimitHeaders> quota = RateLimitHeaders.read(
+                headers,
+                GitLabHeaders.RATE_LIMIT_LIMIT,
+                GitLabHeaders.RATE_LIMIT_REMAINING,
+                GitLabHeaders.RATE_LIMIT_RESET);
+        if (quota.isEmpty()) {
             return Optional.empty();
         }
-        final String name = StringUtils.stripToNull(
-                headers.get(GitLabHeaders.RATE_LIMIT_NAME).orElse(null));
-        return Optional.of(new GitLabRateLimitSnapshot(limit, remaining, resetAt.get(), name, observedAt));
+        final String name = Objects.requireNonNullElse(
+                StringUtils.stripToNull(
+                        headers.get(GitLabHeaders.RATE_LIMIT_NAME).orElse(null)),
+                UNKNOWN_NAME);
+        return Optional.of(new GitLabRateLimitSnapshot(
+                quota.get().limit(), quota.get().remaining(), quota.get().resetAt(), name, observedAt));
     }
 
     /**

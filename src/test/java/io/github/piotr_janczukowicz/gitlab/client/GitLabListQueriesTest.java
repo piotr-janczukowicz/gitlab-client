@@ -1,4 +1,4 @@
-package io.github.piotr_janczukowicz.gitlab.client.internal;
+package io.github.piotr_janczukowicz.gitlab.client;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;

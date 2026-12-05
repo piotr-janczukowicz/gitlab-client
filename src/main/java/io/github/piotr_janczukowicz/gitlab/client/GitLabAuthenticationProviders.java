@@ -2,7 +2,6 @@ package io.github.piotr_janczukowicz.gitlab.client;
 
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProvider;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
-import java.util.function.Supplier;
 
 /**
  * Credentials for GitLab's token types (<a href="https://docs.gitlab.com/api/rest/authentication/">REST API
@@ -33,8 +32,8 @@ public final class GitLabAuthenticationProviders {
     }
 
     /**
-     * An OAuth 2.0 access token. OAuth access tokens last two hours, so use {@link #rotatingToken(String, Supplier)}
-     * for a client that outlives one.
+     * An OAuth 2.0 access token. OAuth access tokens last two hours, so for a client that outlives one use
+     * {@link AuthenticationProviders#bearer(String, java.util.function.Supplier)}.
      *
      * @param token the token
      * @return provider that always sends {@code Authorization: Bearer <token>}
@@ -55,23 +54,5 @@ public final class GitLabAuthenticationProviders {
      */
     public static AuthenticationProvider jobToken(final String token) {
         return AuthenticationProviders.header("JOB-TOKEN", token);
-    }
-
-    /**
-     * A bearer token that the caller replaces over time, such as a refreshed OAuth token or a rotated access token. The
-     * identity names the principal, so the rate-limit state and the response cache survive each replacement; it must be
-     * unique per principal and is never a secret. A 401 is not retried. An exception that {@code tokens} throws reaches
-     * the caller of that request unchanged.
-     *
-     * @param identity name of the principal, such as a service account; it appears in logs, so it must not be the token
-     * @param tokens supplies the current token on each request
-     * @return provider that sends {@code Authorization: Bearer} with the token {@code tokens} returns
-     * @throws NullPointerException if an argument is {@code null}
-     * @throws IllegalArgumentException if {@code identity} is blank, or at request time if {@code tokens} returns a
-     *     blank value
-     * @throws NullPointerException at request time if {@code tokens} returns {@code null}
-     */
-    public static AuthenticationProvider rotatingToken(final String identity, final Supplier<String> tokens) {
-        return AuthenticationProviders.bearer(identity, tokens);
     }
 }

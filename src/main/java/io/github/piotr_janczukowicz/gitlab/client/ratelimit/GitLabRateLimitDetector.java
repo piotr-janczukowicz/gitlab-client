@@ -6,6 +6,7 @@ import io.github.piotr_janczukowicz.gitlab.GitLabHeaders;
 import io.github.piotr_janczukowicz.http.HttpRequest;
 import io.github.piotr_janczukowicz.http.HttpResponse;
 import io.github.piotr_janczukowicz.http.HttpStatus;
+import io.github.piotr_janczukowicz.http.client.internal.RateLimitHeaders;
 import io.github.piotr_janczukowicz.http.transport.RateLimitDetector;
 import io.github.piotr_janczukowicz.http.transport.RateLimitSignal;
 import io.github.piotr_janczukowicz.util.ValidationUtils;
@@ -98,7 +99,7 @@ public enum GitLabRateLimitDetector implements RateLimitDetector {
     }
 
     private static boolean isExhausted(final HttpResponse response) {
-        return response.headers().getInt(GitLabHeaders.RATE_LIMIT_REMAINING).orElse(1) == 0;
+        return RateLimitHeaders.isSpent(response.headers(), GitLabHeaders.RATE_LIMIT_REMAINING);
     }
 
     private static @Nullable Instant resetAfter(final HttpResponse response, final Clock clock) {

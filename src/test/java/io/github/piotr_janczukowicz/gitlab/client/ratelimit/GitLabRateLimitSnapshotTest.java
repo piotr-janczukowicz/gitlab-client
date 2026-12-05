@@ -54,9 +54,11 @@ class GitLabRateLimitSnapshotTest {
 
         assertSoftly(softly -> {
             softly.assertThat(withoutName)
-                    .hasValueSatisfying(value -> assertThat(value.name()).isNull());
+                    .hasValueSatisfying(
+                            value -> assertThat(value.name()).isEqualTo(GitLabRateLimitSnapshot.UNKNOWN_NAME));
             softly.assertThat(blankName)
-                    .hasValueSatisfying(value -> assertThat(value.name()).isNull());
+                    .hasValueSatisfying(
+                            value -> assertThat(value.name()).isEqualTo(GitLabRateLimitSnapshot.UNKNOWN_NAME));
         });
     }
 
@@ -92,8 +94,10 @@ class GitLabRateLimitSnapshotTest {
 
     @Test
     void isExhausted_shouldBeTrueOnlyWhenNothingRemains() {
-        final GitLabRateLimitSnapshot none = new GitLabRateLimitSnapshot(60, 0, NOW.plusSeconds(30), null, NOW);
-        final GitLabRateLimitSnapshot some = new GitLabRateLimitSnapshot(60, 1, NOW.plusSeconds(30), null, NOW);
+        final GitLabRateLimitSnapshot none =
+                new GitLabRateLimitSnapshot(60, 0, NOW.plusSeconds(30), GitLabRateLimitSnapshot.UNKNOWN_NAME, NOW);
+        final GitLabRateLimitSnapshot some =
+                new GitLabRateLimitSnapshot(60, 1, NOW.plusSeconds(30), GitLabRateLimitSnapshot.UNKNOWN_NAME, NOW);
 
         assertSoftly(softly -> {
             softly.assertThat(none.isExhausted()).isTrue();
@@ -103,7 +107,8 @@ class GitLabRateLimitSnapshotTest {
 
     @Test
     void untilReset_shouldBeTheTimeLeft_whenTheResetIsInTheFuture() {
-        final GitLabRateLimitSnapshot snapshot = new GitLabRateLimitSnapshot(60, 5, NOW.plusSeconds(42), null, NOW);
+        final GitLabRateLimitSnapshot snapshot =
+                new GitLabRateLimitSnapshot(60, 5, NOW.plusSeconds(42), GitLabRateLimitSnapshot.UNKNOWN_NAME, NOW);
 
         final Duration left = snapshot.untilReset(NOW);
 
@@ -112,7 +117,8 @@ class GitLabRateLimitSnapshotTest {
 
     @Test
     void untilReset_shouldBeZero_whenTheResetHasPassed() {
-        final GitLabRateLimitSnapshot snapshot = new GitLabRateLimitSnapshot(60, 5, NOW.minusSeconds(10), null, NOW);
+        final GitLabRateLimitSnapshot snapshot =
+                new GitLabRateLimitSnapshot(60, 5, NOW.minusSeconds(10), GitLabRateLimitSnapshot.UNKNOWN_NAME, NOW);
 
         final Duration left = snapshot.untilReset(NOW);
 
@@ -121,10 +127,14 @@ class GitLabRateLimitSnapshotTest {
 
     @Test
     void constructor_shouldRefuse_whenALimitIsNegativeOrAnInstantIsNull() {
-        final Throwable negative = catchThrowable(() -> new GitLabRateLimitSnapshot(-1, 0, NOW, null, NOW));
-        final Throwable remaining = catchThrowable(() -> new GitLabRateLimitSnapshot(1, -1, NOW, null, NOW));
-        final Throwable noReset = catchThrowable(() -> new GitLabRateLimitSnapshot(1, 1, null, null, NOW));
-        final Throwable noObserved = catchThrowable(() -> new GitLabRateLimitSnapshot(1, 1, NOW, null, null));
+        final Throwable negative = catchThrowable(
+                () -> new GitLabRateLimitSnapshot(-1, 0, NOW, GitLabRateLimitSnapshot.UNKNOWN_NAME, NOW));
+        final Throwable remaining = catchThrowable(
+                () -> new GitLabRateLimitSnapshot(1, -1, NOW, GitLabRateLimitSnapshot.UNKNOWN_NAME, NOW));
+        final Throwable noReset = catchThrowable(
+                () -> new GitLabRateLimitSnapshot(1, 1, null, GitLabRateLimitSnapshot.UNKNOWN_NAME, NOW));
+        final Throwable noObserved = catchThrowable(
+                () -> new GitLabRateLimitSnapshot(1, 1, NOW, GitLabRateLimitSnapshot.UNKNOWN_NAME, null));
 
         assertSoftly(softly -> {
             softly.assertThat(negative).isInstanceOf(IllegalArgumentException.class);
@@ -136,7 +146,8 @@ class GitLabRateLimitSnapshotTest {
 
     @Test
     void untilReset_shouldRefuse_whenNowIsNull() {
-        final GitLabRateLimitSnapshot snapshot = new GitLabRateLimitSnapshot(60, 5, NOW, null, NOW);
+        final GitLabRateLimitSnapshot snapshot =
+                new GitLabRateLimitSnapshot(60, 5, NOW, GitLabRateLimitSnapshot.UNKNOWN_NAME, NOW);
 
         final Throwable thrown = catchThrowable(() -> snapshot.untilReset(null));
 
@@ -152,5 +163,12 @@ class GitLabRateLimitSnapshotTest {
             softly.assertThat(noHeaders).isInstanceOf(NullPointerException.class);
             softly.assertThat(noInstant).isInstanceOf(NullPointerException.class);
         });
+    }
+
+    @Test
+    void constructor_shouldRefuse_whenTheNameIsBlank() {
+        final Throwable thrown = catchThrowable(() -> new GitLabRateLimitSnapshot(1, 1, NOW, " ", NOW));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("name");
     }
 }

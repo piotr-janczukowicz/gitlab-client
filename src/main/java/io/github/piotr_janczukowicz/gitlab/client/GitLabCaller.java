@@ -5,8 +5,6 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNotBlank;
 
 import io.github.piotr_janczukowicz.gitlab.client.exception.GitLabTierException;
 import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabApiBase;
-import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabListQueries;
-import io.github.piotr_janczukowicz.gitlab.client.pagination.GitLabListSpec;
 import io.github.piotr_janczukowicz.gitlab.json.GitLabJsonCodecs;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPage;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;

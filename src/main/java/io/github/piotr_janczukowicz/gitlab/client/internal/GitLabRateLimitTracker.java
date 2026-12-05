@@ -8,7 +8,7 @@ import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.client.internal.RateLimitTracker;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Objects;
+import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
@@ -41,11 +41,19 @@ final class GitLabRateLimitTracker {
         return quotas.last();
     }
 
+    Optional<GitLabRateLimitSnapshot> last(final String name) {
+        return quotas.last(name);
+    }
+
+    Map<String, GitLabRateLimitSnapshot> all() {
+        return quotas.all();
+    }
+
     private static final class Reader implements RateLimitTracker.Reader<GitLabRateLimitSnapshot> {
 
         @Override
         public String name(final GitLabRateLimitSnapshot snapshot) {
-            return Objects.requireNonNullElse(snapshot.name(), "unknown");
+            return snapshot.name();
         }
 
         @Override
@@ -61,13 +69,6 @@ final class GitLabRateLimitTracker {
         @Override
         public Instant resetAt(final GitLabRateLimitSnapshot snapshot) {
             return snapshot.resetAt();
-        }
-
-        @Override
-        public boolean isSameQuota(final GitLabRateLimitSnapshot first, final GitLabRateLimitSnapshot second) {
-            return first.resetAt().equals(second.resetAt())
-                    && first.remaining() == second.remaining()
-                    && first.limit() == second.limit();
         }
     }
 }

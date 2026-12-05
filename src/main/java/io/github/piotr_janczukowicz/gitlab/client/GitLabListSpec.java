@@ -1,9 +1,8 @@
-package io.github.piotr_janczukowicz.gitlab.client.pagination;
+package io.github.piotr_janczukowicz.gitlab.client;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.gitlab.GitLabHeaders;
-import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabListQueries;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabKeysetRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabOffsetRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPage;
@@ -22,7 +21,6 @@ import io.github.piotr_janczukowicz.pagination.internal.NextPages;
 import io.github.piotr_janczukowicz.pagination.internal.PageBody;
 import io.github.piotr_janczukowicz.pagination.internal.PageDecoder;
 import io.github.piotr_janczukowicz.pagination.internal.PageDecoders;
-import io.github.piotr_janczukowicz.pagination.internal.PageTarget;
 import java.io.IOException;
 import java.util.List;
 import java.util.Set;
@@ -140,7 +138,7 @@ public final class GitLabListSpec<T> {
      *
      * @return the kinds; the set cannot be changed
      */
-    public Set<GitLabPageRequestKind> allowedKinds() {
+    Set<GitLabPageRequestKind> allowedKinds() {
         return shape.allowedKinds();
     }
 
@@ -152,7 +150,7 @@ public final class GitLabListSpec<T> {
      * @throws IllegalArgumentException if the endpoint does not accept this kind of request, or the request names a
      *     page size and the endpoint takes none
      */
-    public void requireSupported(final GitLabPageRequest request) {
+    void requireSupported(final GitLabPageRequest request) {
         shape.requireSupported(
                 GitLabPageRequestKind.of(requireNonNull(request, "request")),
                 request.perPage().isPresent());
@@ -174,23 +172,21 @@ public final class GitLabListSpec<T> {
      *     maximum of the list, or the query already holds a parameter that the request sets
      * @throws IOException if a request fails
      */
-    public GitLabPage<T> firstPage(
+    GitLabPage<T> firstPage(
             final HttpClientExecutor executor,
             final JsonCodec codec,
             final PaginationConfiguration pagination,
             final HttpCall call,
             final GitLabPageRequest request)
             throws IOException {
-        requireNonNull(executor, "executor");
-        requireNonNull(codec, "codec");
-        requireNonNull(pagination, "pagination");
-        final PageTarget target = PageTarget.of(call);
-        requireSupported(request);
+        requireNonNull(request, "request");
         return ListWalks.start(
                 executor,
                 codec,
                 pagination,
-                target,
+                call,
+                GitLabPageRequestKind.of(request),
+                request.perPage().isPresent(),
                 GitLabListQueries.queryOf(request),
                 shape,
                 next(request),

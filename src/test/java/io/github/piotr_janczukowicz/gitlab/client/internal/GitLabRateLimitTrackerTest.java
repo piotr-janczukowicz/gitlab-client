@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
+import io.github.piotr_janczukowicz.gitlab.GitLabHeaders;
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitListener;
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitSnapshot;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
@@ -43,6 +44,36 @@ class GitLabRateLimitTrackerTest {
         assertThat(tracker.last())
                 .contains(new GitLabRateLimitSnapshot(
                         60, 33, Instant.ofEpochSecond(1_609_844_400L), "throttle_authenticated_api", NOW));
+    }
+
+    @Test
+    void last_shouldReadTheQuotaOfAName_whenSeveralNamesWereSeen() {
+        final GitLabRateLimitTracker tracker = new GitLabRateLimitTracker(null, CLOCK);
+        tracker.observe(headers("60", "33", "1609844400", "throttle_authenticated_api"));
+        tracker.observe(headers("10", "9", "1609844500", "throttle_protected_paths"));
+
+        assertSoftly(softly -> {
+            softly.assertThat(tracker.last("throttle_authenticated_api")
+                            .orElseThrow()
+                            .remaining())
+                    .isEqualTo(33);
+            softly.assertThat(tracker.all()).containsOnlyKeys("throttle_authenticated_api", "throttle_protected_paths");
+        });
+    }
+
+    @Test
+    void observe_shouldKeepAResponseWithoutAName_whenItNamesNoThrottle() {
+        final GitLabRateLimitTracker tracker = new GitLabRateLimitTracker(null, CLOCK);
+
+        tracker.observe(HttpHeaders.of(
+                GitLabHeaders.RATE_LIMIT_LIMIT,
+                "60",
+                GitLabHeaders.RATE_LIMIT_REMAINING,
+                "33",
+                GitLabHeaders.RATE_LIMIT_RESET,
+                "1609844400"));
+
+        assertThat(tracker.all()).containsOnlyKeys(GitLabRateLimitSnapshot.UNKNOWN_NAME);
     }
 
     @Test

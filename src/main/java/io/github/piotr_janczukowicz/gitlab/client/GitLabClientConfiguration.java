@@ -5,9 +5,9 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabApiBase;
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitListener;
-import io.github.piotr_janczukowicz.http.HttpHeaderNames;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.client.HttpCallObserver;
+import io.github.piotr_janczukowicz.http.client.internal.ClientSettings;
 import io.github.piotr_janczukowicz.http.client.internal.RateLimitSettings;
 import io.github.piotr_janczukowicz.http.transport.ConditionalCacheConfiguration;
 import io.github.piotr_janczukowicz.http.transport.HttpTransportConfiguration;
@@ -358,20 +358,13 @@ public final class GitLabClientConfiguration {
          */
         public GitLabClientConfiguration build() {
             GitLabApiBase.of(baseUri);
-            requireOwnHeaders(defaultHeaders);
+            ClientSettings.requireNoUserAgent(defaultHeaders);
             RateLimitSettings.requireHandling(retry);
             requireAtLeast(mutationInterval, Duration.ZERO, "mutationInterval");
             if (tier != null && effectiveFlavor() == GitLabFlavor.GITLAB_COM) {
                 throw new IllegalArgumentException(GITLAB_COM_TIER_MESSAGE);
             }
             return new GitLabClientConfiguration(this);
-        }
-
-        private static void requireOwnHeaders(final HttpHeaders defaultHeaders) {
-            if (defaultHeaders.get(HttpHeaderNames.USER_AGENT).isPresent()) {
-                throw new IllegalArgumentException("defaultHeaders must not set " + HttpHeaderNames.USER_AGENT
-                        + ": it is an argument of the client");
-            }
         }
 
         private GitLabFlavor effectiveFlavor() {

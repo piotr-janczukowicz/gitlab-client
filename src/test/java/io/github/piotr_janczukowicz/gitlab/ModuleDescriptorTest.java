@@ -50,7 +50,6 @@ class ModuleDescriptorTest {
                         ROOT,
                         ROOT + ".client",
                         ROOT + ".client.exception",
-                        ROOT + ".client.pagination",
                         ROOT + ".client.ratelimit",
                         ROOT + ".json",
                         ROOT + ".pagination");

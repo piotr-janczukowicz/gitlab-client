@@ -8,12 +8,7 @@ import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitDetec
 import io.github.piotr_janczukowicz.http.HttpHeaderNames;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProvider;
 import io.github.piotr_janczukowicz.http.client.internal.ClientStack;
-import io.github.piotr_janczukowicz.http.client.internal.RetryingTransports;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
-import io.github.piotr_janczukowicz.http.transport.RateLimitDetector;
-import io.github.piotr_janczukowicz.http.transport.RetryConfiguration;
-import io.github.piotr_janczukowicz.http.transport.RetryingHttpTransport;
-import java.time.Clock;
 import java.util.Set;
 
 /**
@@ -33,25 +28,6 @@ public final class ClientStacks {
     }
 
     /**
-     * Wraps {@code delegate} in the retry layer of the GitLab stack, with GitLab's rate-limit detector, a given pause
-     * and a given clock.
-     *
-     * @param delegate transport to retry
-     * @param retry retry settings
-     * @param sleeper pause between attempts
-     * @param clock time source for reset times and gate blocks
-     * @return retrying transport that closes {@code delegate} when it is closed
-     * @throws NullPointerException if an argument is {@code null}
-     */
-    public static RetryingHttpTransport retrying(
-            final HttpTransport delegate,
-            final RetryConfiguration retry,
-            final RetryingHttpTransport.Sleeper sleeper,
-            final Clock clock) {
-        return RetryingTransports.create(delegate, retry, GitLabRateLimitDetector.INSTANCE, sleeper, clock);
-    }
-
-    /**
      * Stacks the decorators over {@code base} and starts the client that sends through them.
      *
      * @param base the transport that reaches the network; closed if the client is refused
@@ -68,8 +44,8 @@ public final class ClientStacks {
             final AuthenticationProvider auth,
             final String userAgent,
             final GitLabClientConfiguration configuration,
-            final RetryLayer retrying) {
-        final HttpTransport stack = ClientStack.assemble(
+            final ClientStack.RetryLayer retrying) {
+        return ClientStack.assembleClient(
                 base,
                 requireNonNull(configuration, "configuration").transport(),
                 configuration.retry(),
@@ -77,28 +53,9 @@ public final class ClientStacks {
                 configuration.mutationInterval(),
                 configuration.conditionalCache(),
                 CONDITIONAL_CACHE_VARYING_HEADERS,
-                retrying::apply,
+                retrying,
                 "GitLab",
-                configuration.baseUri());
-        try {
-            return DefaultGitLabClient.builder(stack, configuration, auth).userAgent(userAgent);
-        } catch (final RuntimeException rejected) {
-            stack.close();
-            throw rejected;
-        }
-    }
-
-    @FunctionalInterface
-    public interface RetryLayer {
-
-        /**
-         * Wraps {@code delegate} in a retry layer.
-         *
-         * @param delegate transport to retry
-         * @param retry retry settings
-         * @param detector recognizes rate-limited responses
-         * @return transport that closes {@code delegate} when it is closed
-         */
-        HttpTransport apply(HttpTransport delegate, RetryConfiguration retry, RateLimitDetector detector);
+                configuration.baseUri(),
+                stack -> DefaultGitLabClient.builder(stack, configuration, auth).userAgent(userAgent));
     }
 }

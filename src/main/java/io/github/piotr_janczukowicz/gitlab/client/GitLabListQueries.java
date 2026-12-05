@@ -1,4 +1,4 @@
-package io.github.piotr_janczukowicz.gitlab.client.internal;
+package io.github.piotr_janczukowicz.gitlab.client;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
@@ -8,15 +8,12 @@ import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequestKind;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
 import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
-import io.github.piotr_janczukowicz.pagination.internal.ListShape;
 import io.github.piotr_janczukowicz.pagination.internal.ListWalks;
 import io.github.piotr_janczukowicz.pagination.internal.PageQuery;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Set;
 
 /** The query parameters that a GitLab page request adds to a list call. */
-public final class GitLabListQueries {
+final class GitLabListQueries {
 
     private GitLabListQueries() {
         throw new UnsupportedOperationException("Utility class");
@@ -35,15 +32,19 @@ public final class GitLabListQueries {
      *     size above {@value PaginationConfiguration#MAX_PER_PAGE}, or the query already holds a parameter that the
      *     request sets
      */
-    public static HttpCall pageParameters(
+    static HttpCall pageParameters(
             final HttpCall call,
             final GitLabPageRequest request,
             final Set<GitLabPageRequestKind> kinds,
             final PaginationConfiguration pagination) {
         requireNonNull(call, "call");
-        ListShape.requireKind(
-                GitLabPageRequestKind.of(requireNonNull(request, "request")), GitLabPageRequestKind.NONE, kinds);
-        return ListWalks.withPageParameters(call, queryOf(request), pagination);
+        return ListWalks.pageParameters(
+                call,
+                GitLabPageRequestKind.of(requireNonNull(request, "request")),
+                GitLabPageRequestKind.NONE,
+                kinds,
+                queryOf(request),
+                pagination);
     }
 
     /**
@@ -54,11 +55,12 @@ public final class GitLabListQueries {
      *     paging, and the page number it starts at, which is 1 for a request that names none
      * @throws NullPointerException if {@code request} is {@code null}
      */
-    public static PageQuery queryOf(final GitLabPageRequest request) {
+    static PageQuery queryOf(final GitLabPageRequest request) {
         requireNonNull(request, "request");
-        final Map<String, String> parameters = new LinkedHashMap<>();
-        request.addQuery(parameters);
-        final int firstPage = request instanceof final GitLabOffsetRequest numbered ? numbered.page() : 1;
-        return new PageQuery(parameters, request.perPage(), request instanceof GitLabNoneRequest, firstPage);
+        return ListWalks.pageQuery(
+                request::addQuery,
+                request.perPage(),
+                request instanceof GitLabNoneRequest,
+                request instanceof final GitLabOffsetRequest numbered ? numbered.page() : 1);
     }
 }

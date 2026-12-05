@@ -1,10 +1,8 @@
 package io.github.piotr_janczukowicz.gitlab.client.internal;
 
-import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
-
+import io.github.piotr_janczukowicz.http.client.HttpOriginGuard;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
 import java.net.URI;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -29,23 +27,14 @@ import java.util.Set;
  */
 public record GitLabApiBase(URI instanceRoot) {
 
-    private static final Set<String> SCHEMES = Set.of("http", "https");
     private static final String API_ROOT = "/api/v4";
     private static final String GRAPHQL_PATH = "/api/graphql";
 
     public GitLabApiBase {
-        requireNonNull(instanceRoot, "instanceRoot");
-        final String scheme =
-                instanceRoot.getScheme() == null ? "" : instanceRoot.getScheme().toLowerCase(Locale.ROOT);
-        if (!SCHEMES.contains(scheme) || instanceRoot.getRawAuthority() == null || instanceRoot.getHost() == null) {
-            throw new IllegalArgumentException("instanceRoot must be an absolute http or https URI with a host: "
-                    + HttpUris.describeSafe(instanceRoot));
-        }
-        if (instanceRoot.getRawUserInfo() != null
-                || instanceRoot.getRawQuery() != null
-                || instanceRoot.getRawFragment() != null) {
-            throw new IllegalArgumentException("instanceRoot must not carry user info, a query or a fragment: "
-                    + HttpUris.describeSafe(instanceRoot));
+        HttpUris.withTrailingSlash(instanceRoot, "instanceRoot");
+        if (instanceRoot.getHost() == null) {
+            throw new IllegalArgumentException("instanceRoot must have a host that Java can parse, which a name with an"
+                    + " underscore does not have: " + HttpUris.describeSafe(instanceRoot));
         }
     }
 
@@ -83,6 +72,16 @@ public record GitLabApiBase(URI instanceRoot) {
         final String path = withoutTrailingSlashes(instanceRoot.getRawPath());
         final String root = path.endsWith(API_ROOT) ? path.substring(0, path.length() - API_ROOT.length()) : path;
         return URI.create(instanceRoot.getScheme() + "://" + instanceRoot.getRawAuthority() + root + GRAPHQL_PATH);
+    }
+
+    /**
+     * The origin guard of a client of this instance: it accepts what {@link HttpOriginGuard} accepts under
+     * {@link #apiUri()}, and additionally a {@code POST} to {@link #graphqlUri()}, which lies outside that path.
+     *
+     * @return the guard
+     */
+    public HttpOriginGuard originGuard() {
+        return new HttpOriginGuard(apiUri(), Set.of(graphqlUri()));
     }
 
     private static String withoutTrailingSlashes(final String path) {

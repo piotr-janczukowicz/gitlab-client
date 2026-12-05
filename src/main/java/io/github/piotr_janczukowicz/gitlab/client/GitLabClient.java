@@ -4,6 +4,7 @@ import io.github.piotr_janczukowicz.gitlab.client.internal.DefaultGitLabClient;
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitSnapshot;
 import io.github.piotr_janczukowicz.http.client.HttpClientExecutor;
 import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -15,6 +16,8 @@ import java.util.Optional;
  * {@code https://gitlab.com/api/v4/projects/1}.
  */
 public sealed interface GitLabClient extends HttpClientExecutor, AutoCloseable permits DefaultGitLabClient {
+
+    String DEFAULT_ACCEPT = "application/json";
 
     /**
      * The GitLab offering this client talks to: the flavor it was configured with, or the one its base URI implies.
@@ -38,6 +41,23 @@ public sealed interface GitLabClient extends HttpClientExecutor, AutoCloseable p
      * @return the quota of the latest response that carried one, or empty if none did yet
      */
     Optional<GitLabRateLimitSnapshot> lastRateLimit();
+
+    /**
+     * The latest quota that was reported for a throttle, as {@link #lastRateLimit()} reads it. A response that does not
+     * name its throttle is kept under {@value GitLabRateLimitSnapshot#UNKNOWN_NAME}.
+     *
+     * @param name name of the throttle, such as {@code throttle_authenticated_api}
+     * @return the quota of the latest response that carried one for that throttle, or empty if none did yet
+     * @throws NullPointerException if {@code name} is {@code null}
+     */
+    Optional<GitLabRateLimitSnapshot> lastRateLimit(String name);
+
+    /**
+     * The latest quota of every throttle that was seen.
+     *
+     * @return an unmodifiable copy keyed by throttle name
+     */
+    Map<String, GitLabRateLimitSnapshot> lastRateLimits();
 
     /**
      * Page size and page limit of list calls.

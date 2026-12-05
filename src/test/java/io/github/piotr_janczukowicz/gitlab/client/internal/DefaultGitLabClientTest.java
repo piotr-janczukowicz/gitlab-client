@@ -6,6 +6,8 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.gitlab.GitLabHeaders;
 import io.github.piotr_janczukowicz.gitlab.client.GitLabClientConfiguration;
+import io.github.piotr_janczukowicz.gitlab.client.GitLabFlavor;
+import io.github.piotr_janczukowicz.gitlab.client.GitLabTier;
 import io.github.piotr_janczukowicz.http.HttpBody;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.HttpResponse;
@@ -76,6 +78,50 @@ class DefaultGitLabClientTest {
     }
 
     @Test
+    void build_shouldLogTheFlavorAndTheTier_whenTheClientIsBuilt() {
+        final ScriptedTransport scripted = ScriptedTransport.replying();
+        final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
+                .baseUri(BASE)
+                .flavor(GitLabFlavor.DEDICATED)
+                .tier(GitLabTier.ULTIMATE)
+                .build();
+
+        final List<String> logs;
+        try (LogCaptor captor = LogCaptor.forClass(ClientBuilds.class)) {
+            captor.setLogLevelToDebug();
+            DefaultGitLabClient.builder(scripted.transport(), configuration, AuthenticationProviders.bearer("t"))
+                    .userAgent("gitlab-test/1.0")
+                    .build()
+                    .close();
+            logs = captor.getDebugLogs().stream()
+                    .filter(line -> line.contains("gitlab.example.test"))
+                    .toList();
+        }
+
+        assertThat(logs).singleElement().asString().contains("flavor DEDICATED").contains("tier ULTIMATE");
+    }
+
+    @Test
+    void lastRateLimit_shouldReadTheQuotaOfANamedThrottle_whenResponsesNameTheirThrottle() throws IOException {
+        final ScriptedTransport scripted = ScriptedTransport.replying(
+                throttled("throttle_authenticated_api", "9"), throttled("throttle_protected_paths", "4"));
+
+        try (DefaultGitLabClient client = builder(scripted).build()) {
+            client.execute(HttpCall.get("/user"));
+            client.execute(HttpCall.get("/user"));
+
+            assertSoftly(softly -> {
+                softly.assertThat(client.lastRateLimit("throttle_authenticated_api"))
+                        .hasValueSatisfying(
+                                snapshot -> assertThat(snapshot.remaining()).isEqualTo(9));
+                softly.assertThat(client.lastRateLimit("throttle_other")).isEmpty();
+                softly.assertThat(client.lastRateLimits())
+                        .containsOnlyKeys("throttle_authenticated_api", "throttle_protected_paths");
+            });
+        }
+    }
+
+    @Test
     void build_shouldCloseTheTransportAndRethrow_whenTheBaseUriIsPlainHttp() {
         final ScriptedTransport scripted = ScriptedTransport.replying();
         final DefaultGitLabClient.Builder builder = DefaultGitLabClient.builder(
@@ -116,5 +162,20 @@ class DefaultGitLabClientTest {
                         GitLabClientConfiguration.builder().baseUri(BASE).build(),
                         AuthenticationProviders.bearer("token"))
                 .userAgent("gitlab-test/1.0");
+    }
+
+    private static HttpResponse throttled(final String name, final String remaining) {
+        return new HttpResponse(
+                200,
+                HttpHeaders.of(
+                        GitLabHeaders.RATE_LIMIT_LIMIT,
+                        "10",
+                        GitLabHeaders.RATE_LIMIT_REMAINING,
+                        remaining,
+                        GitLabHeaders.RATE_LIMIT_RESET,
+                        "1767229200",
+                        GitLabHeaders.RATE_LIMIT_NAME,
+                        name),
+                HttpBody.absent());
     }
 }

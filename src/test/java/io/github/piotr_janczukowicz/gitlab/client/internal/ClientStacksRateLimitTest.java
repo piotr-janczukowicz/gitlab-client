@@ -13,6 +13,7 @@ import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.HttpResponse;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
+import io.github.piotr_janczukowicz.http.client.internal.RetryingTransports;
 import io.github.piotr_janczukowicz.http.transport.RateLimitDetector;
 import io.github.piotr_janczukowicz.test.http.HttpResponses;
 import io.github.piotr_janczukowicz.test.http.ScriptedTransport;
@@ -278,9 +279,10 @@ class ClientStacksRateLimitTest {
                         AuthenticationProviders.bearer("token"),
                         "gitlab-test/1.0",
                         configuration,
-                        (transport, retry, detector) -> ClientStacks.retrying(
+                        (transport, retry, detector) -> RetryingTransports.create(
                                 transport,
                                 retry,
+                                GitLabRateLimitDetector.INSTANCE,
                                 TestRetryingTransports.recordingAndAdvancing(sleeps, clock)::sleep,
                                 clock))
                 .build();

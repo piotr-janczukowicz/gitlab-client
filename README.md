@@ -70,14 +70,14 @@ HttpResponse response = caller.send(call);
 // a personal, project or group access token, sent as Authorization: Bearer
 GitLabAuthenticationProviders.personalToken(token);
 
-// an OAuth 2.0 token, which lasts two hours: use a rotating token for a long-lived client
+// an OAuth 2.0 token, which lasts two hours: use AuthenticationProviders.bearer(identity, supplier) for a long-lived client
 GitLabAuthenticationProviders.oauth(token);
 
 // the token of a CI/CD job, sent as the JOB-TOKEN header
 GitLabAuthenticationProviders.jobToken(jobToken);
 
 // a token that you replace over time; the identity keeps the rate-limit state and the cache
-GitLabAuthenticationProviders.rotatingToken("ci-bot", tokens::current);
+AuthenticationProviders.bearer("ci-bot", tokens::current);
 ```
 
 A token is never put in the query string and never shows in `toString`. Deploy tokens cannot be used with the GitLab API,

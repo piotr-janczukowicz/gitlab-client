@@ -35,8 +35,9 @@ GitLabClientConfiguration configuration = GitLabClientConfiguration.builder().re
 
 ## Monitoring
 
-`client.lastRateLimit()` returns the latest `GitLabRateLimitSnapshot` as an `Optional`. To see the quota of every response,
-set a `rateLimitListener` on the configuration; `rateLimitEventListener` of `RetryConfiguration` reports the waits.
+`client.lastRateLimit()` returns the latest `GitLabRateLimitSnapshot` as an `Optional`, `client.lastRateLimit(name)` the
+latest one of a named throttle, and `client.lastRateLimits()` the latest one of every throttle seen. To see the quota of
+every response, set a `rateLimitListener` on the configuration; `rateLimitEventListener` of `RetryConfiguration` reports the waits.
 
 ## Pacing
 

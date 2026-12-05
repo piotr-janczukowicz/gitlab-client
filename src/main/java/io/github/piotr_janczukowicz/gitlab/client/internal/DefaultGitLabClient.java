@@ -15,9 +15,9 @@ import io.github.piotr_janczukowicz.http.client.HttpClient;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProvider;
 import io.github.piotr_janczukowicz.http.client.internal.ClientBuilds;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
-import io.github.piotr_janczukowicz.http.uri.HttpUris;
 import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
 import java.time.Clock;
+import java.util.Map;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 
@@ -28,9 +28,6 @@ import org.jspecify.annotations.Nullable;
  * not part of the supported API.
  */
 public final class DefaultGitLabClient extends HttpClient implements GitLabClient {
-
-    private static final String JSON = "application/json";
-    private static final String USER_AGENT_PARAMETER = "userAgent";
 
     private final PaginationConfiguration pagination;
     private final GitLabFlavor flavor;
@@ -77,6 +74,16 @@ public final class DefaultGitLabClient extends HttpClient implements GitLabClien
     @Override
     public Optional<GitLabRateLimitSnapshot> lastRateLimit() {
         return rateLimits.last();
+    }
+
+    @Override
+    public Optional<GitLabRateLimitSnapshot> lastRateLimit(final String name) {
+        return rateLimits.last(name);
+    }
+
+    @Override
+    public Map<String, GitLabRateLimitSnapshot> lastRateLimits() {
+        return rateLimits.all();
     }
 
     @Override
@@ -135,12 +142,23 @@ public final class DefaultGitLabClient extends HttpClient implements GitLabClien
          * @throws IllegalStateException if the base URI is plain {@code http} to a remote host and that is not allowed
          */
         public DefaultGitLabClient build() {
-            return ClientBuilds.build(transport, "GitLab", configuration.baseUri(), this::construct);
+            return ClientBuilds.build(
+                    transport,
+                    "GitLab",
+                    configuration.baseUri(),
+                    configuration.allowInsecureHttp(),
+                    userAgent,
+                    this::describe,
+                    this::construct);
         }
 
-        private DefaultGitLabClient construct() {
-            final String agent = requireNonNull(userAgent, USER_AGENT_PARAMETER);
-            HttpUris.requireSecureOrAllowed(configuration.baseUri(), "GitLab", configuration.allowInsecureHttp());
+        private String describe() {
+            return "flavor "
+                    + configuration.flavor().orElseGet(() -> GitLabFlavor.of(configuration.baseUri())) + ", tier "
+                    + configuration.tier().map(GitLabTier::toString).orElse("none");
+        }
+
+        private DefaultGitLabClient construct(final String agent) {
             final GitLabApiBase apiBase = GitLabApiBase.of(configuration.baseUri());
             final GitLabRateLimitTracker rateLimits =
                     new GitLabRateLimitTracker(configuration.rateLimitListener(), clock);
@@ -148,7 +166,7 @@ public final class DefaultGitLabClient extends HttpClient implements GitLabClien
                     transport,
                     apiBase.apiUri(),
                     headers(agent),
-                    new GitLabOriginGuard(apiBase),
+                    apiBase.originGuard(),
                     new GitLabErrorMapper(clock),
                     auth,
                     rateLimits::observe,
@@ -157,7 +175,7 @@ public final class DefaultGitLabClient extends HttpClient implements GitLabClien
         }
 
         private HttpHeaders headers(final String agent) {
-            return HttpHeaders.of(ACCEPT, JSON, USER_AGENT, agent).merge(configuration.defaultHeaders());
+            return HttpHeaders.of(ACCEPT, DEFAULT_ACCEPT, USER_AGENT, agent).merge(configuration.defaultHeaders());
         }
     }
 }

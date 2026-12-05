@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import io.github.piotr_janczukowicz.http.HttpMethod;
+import io.github.piotr_janczukowicz.http.client.HttpOriginGuard;
 import io.github.piotr_janczukowicz.http.client.HttpOriginViolationException;
 import io.github.piotr_janczukowicz.http.uri.ParsedUrl;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
@@ -13,17 +14,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 @UnitTest
-class GitLabOriginGuardTest {
+class GitLabApiBaseOriginGuardTest {
 
-    private static final GitLabOriginGuard GUARD =
-            new GitLabOriginGuard(GitLabApiBase.of(URI.create("https://host.example.test/gitlab")));
-
-    @Test
-    void constructor_shouldRefuse_whenApiBaseIsNull() {
-        final Throwable thrown = catchThrowable(() -> new GitLabOriginGuard(null));
-
-        assertThat(thrown).isInstanceOf(NullPointerException.class);
-    }
+    private static final HttpOriginGuard GUARD =
+            GitLabApiBase.of(URI.create("https://host.example.test/gitlab")).originGuard();
 
     @Test
     void requireTarget_shouldAllowAPost_whenTargetIsTheGraphqlEndpoint() {
