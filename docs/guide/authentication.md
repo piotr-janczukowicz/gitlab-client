@@ -12,7 +12,7 @@ Previous: [Configuration](configuration.md) · Next: [Rate limiting in depth](ra
 | `jobToken(token)` | `CI_JOB_TOKEN` of a CI/CD job | `JOB-TOKEN` header, no `Authorization` header |
 
 A bearer token that you replace over time comes from `AuthenticationProviders.bearer(identity, supplier)` of the common
-core, see below. A job token reaches only the endpoints that the project allows. Deploy tokens cannot be used with the GitLab API, and
+core, see below. A job token reaches only the REST endpoints that the project allows, and not the GraphQL endpoint: GitLab states "You cannot use job tokens to authenticate GraphQL requests." (see [CI/CD job token](https://docs.gitlab.com/ci/jobs/ci_job_token/)), so `GitLabCaller.graphql()` refuses a client that has one. Deploy tokens cannot be used with the GitLab API, and
 GitLab refuses a token sent two ways with a 400, so there is no factory for either.
 
 ## Personal access tokens

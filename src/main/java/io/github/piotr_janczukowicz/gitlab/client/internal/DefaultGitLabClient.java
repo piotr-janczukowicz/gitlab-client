@@ -29,16 +29,21 @@ import org.jspecify.annotations.Nullable;
  */
 public final class DefaultGitLabClient extends HttpClient implements GitLabClient {
 
+    private static final String JOB_TOKEN_HEADER = "JOB-TOKEN";
+
     private final PaginationConfiguration pagination;
     private final GitLabFlavor flavor;
     private final @Nullable GitLabTier tier;
     private final GitLabRateLimitTracker rateLimits;
+    private final boolean jobTokenCredential;
 
     private DefaultGitLabClient(
             final HttpClient.Builder http,
             final GitLabClientConfiguration configuration,
-            final GitLabRateLimitTracker rateLimits) {
+            final GitLabRateLimitTracker rateLimits,
+            final boolean jobTokenCredential) {
         super(http);
+        this.jobTokenCredential = jobTokenCredential;
         this.rateLimits = rateLimits;
         this.pagination = configuration.pagination();
         this.flavor = configuration
@@ -61,6 +66,16 @@ public final class DefaultGitLabClient extends HttpClient implements GitLabClien
             final GitLabClientConfiguration configuration,
             final AuthenticationProvider auth) {
         return new Builder(transport, configuration, auth);
+    }
+
+    /**
+     * Whether the credentials of a client are a CI/CD job token, which GitLab accepts for specific REST endpoints only.
+     *
+     * @param client the client to inspect
+     * @return {@code true} if its requests carry the {@code JOB-TOKEN} header
+     */
+    public static boolean usesJobToken(final GitLabClient client) {
+        return ((DefaultGitLabClient) client).jobTokenCredential;
     }
 
     @Override
@@ -176,7 +191,8 @@ public final class DefaultGitLabClient extends HttpClient implements GitLabClien
                     auth,
                     rateLimits::observe,
                     configuration.callObserver());
-            return new DefaultGitLabClient(http, configuration, rateLimits);
+            return new DefaultGitLabClient(
+                    http, configuration, rateLimits, JOB_TOKEN_HEADER.equalsIgnoreCase(auth.credentialHeaderName()));
         }
 
         private HttpHeaders headers(final String agent) {

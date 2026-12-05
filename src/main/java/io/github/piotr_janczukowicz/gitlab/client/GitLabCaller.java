@@ -4,6 +4,7 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNotBlank;
 
 import io.github.piotr_janczukowicz.gitlab.client.exception.GitLabTierException;
+import io.github.piotr_janczukowicz.gitlab.client.internal.DefaultGitLabClient;
 import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabApiBase;
 import io.github.piotr_janczukowicz.gitlab.json.GitLabJsonCodecs;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPage;
@@ -41,9 +42,18 @@ public final class GitLabCaller extends AbstractHttpCaller {
      * then send it. It goes through the same authentication, retry, rate-limit and error handling as every other call,
      * and the client's origin guard lets it reach only its own instance.
      *
+     * <p>GitLab does not accept a CI/CD job token on the GraphQL endpoint, so a client whose credentials are a job
+     * token has no GraphQL call.
+     *
      * @return the call, to which a body is added before it is sent
+     * @throws IllegalArgumentException if the client authenticates with a job token
      */
     public HttpCall graphql() {
+        if (DefaultGitLabClient.usesJobToken(client)) {
+            throw new IllegalArgumentException(
+                    "GitLab does not accept a CI/CD job token on its GraphQL endpoint: use a "
+                            + "personal, project or group access token or an OAuth 2.0 token");
+        }
         return HttpCall.of(HttpMethod.POST, GitLabApiBase.of(client.baseUri()).graphqlUri());
     }
 

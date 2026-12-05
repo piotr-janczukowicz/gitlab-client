@@ -99,6 +99,28 @@ class GitLabCallerGraphqlIntegrationTest {
         HTTP.verifyRequested(POST, "/api/graphql", 0);
     }
 
+    @Test
+    void graphql_shouldRefuseAndSendNothing_whenClientAuthenticatesWithAJobToken() throws IOException {
+        HTTP.stub(POST, "/api/graphql", json(ANSWER));
+        final GitLabClientConfiguration configuration =
+                GitLabClientConfiguration.builder().baseUri(HTTP.baseUri()).build();
+
+        final Throwable thrown;
+        try (GitLabClient client = GitLabClients.create(
+                GitLabAuthenticationProviders.jobToken("job-secret"), "gitlab-test/1.0", configuration)) {
+            thrown = catchThrowable(() -> GitLabCaller.of(client).graphql());
+        }
+
+        assertSoftly(softly -> {
+            softly.assertThat(thrown)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("job token")
+                    .hasMessageContaining("GraphQL")
+                    .hasMessageNotContaining("job-secret");
+            HTTP.verifyRequested(POST, "/api/graphql", 0);
+        });
+    }
+
     private static GitLabClient client(final URI baseUri) {
         final GitLabClientConfiguration configuration =
                 GitLabClientConfiguration.builder().baseUri(baseUri).build();
