@@ -5,6 +5,7 @@ import static io.github.piotr_janczukowicz.test.http.StubHttpServer.status;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import io.github.piotr_janczukowicz.gitlab.client.exception.GitLabUnauthorizedException;
 import io.github.piotr_janczukowicz.http.HttpResponse;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
@@ -107,6 +108,22 @@ class GitLabClientsIntegrationTest {
 
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
         HTTP.verifyRequested(GET, "/users", 0);
+    }
+
+    @Test
+    void execute_shouldNotResendThePrivateToken_whenTheServerRejectsItWith401() {
+        HTTP.stub(GET, "/api/v4/user", status(401), status(200));
+        final GitLabClientConfiguration configuration =
+                GitLabClientConfiguration.builder().baseUri(HTTP.baseUri()).build();
+
+        final Throwable thrown;
+        try (GitLabClient client =
+                GitLabClients.create(AuthenticationProviders.header("PRIVATE-TOKEN", "secret"), AGENT, configuration)) {
+            thrown = catchThrowable(() -> client.execute(HttpCall.get("/user")));
+        }
+
+        assertThat(thrown).isExactlyInstanceOf(GitLabUnauthorizedException.class);
+        HTTP.verifyRequested(GET, "/api/v4/user", 1);
     }
 
     @Test

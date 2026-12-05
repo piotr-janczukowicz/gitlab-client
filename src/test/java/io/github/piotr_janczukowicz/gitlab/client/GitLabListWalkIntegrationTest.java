@@ -14,6 +14,7 @@ import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
 import io.github.piotr_janczukowicz.json.JsonTypes;
+import io.github.piotr_janczukowicz.pagination.internal.NextPages;
 import io.github.piotr_janczukowicz.testsupport.client.AbstractListWalkIntegrationTest;
 import io.github.piotr_janczukowicz.testsupport.client.WireOptions;
 import io.github.piotr_janczukowicz.testsupport.client.WireVendor;
@@ -22,6 +23,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import nl.altindag.log.LogCaptor;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -232,7 +234,7 @@ class GitLabListWalkIntegrationTest extends AbstractListWalkIntegrationTest<GitL
     }
 
     @Test
-    void list_shouldEndTheWalk_whenTheLinkHasNoNextEvenIfXNextPageIsSet() throws IOException {
+    void list_shouldEndTheWalkAndWarn_whenTheLinkHasNoNextEvenIfXNextPageIsSet() throws IOException {
         HTTP.stub(
                 GET,
                 ISSUES_PATH,
@@ -240,12 +242,20 @@ class GitLabListWalkIntegrationTest extends AbstractListWalkIntegrationTest<GitL
                         .header("Link", "<" + HTTP.uri(ISSUES_PATH) + "?page=1>; rel=\"first\"")
                         .header("X-Next-Page", "2"));
 
-        final List<Issue> issues = new IssuesApi(GitLabCaller.of(client()))
-                .issues("group/sub/project", GitLabPageRequest.byPage())
-                .all();
+        final List<Issue> issues;
+        final List<String> warnings;
+        try (LogCaptor logs = LogCaptor.forClass(NextPages.class)) {
+            issues = new IssuesApi(GitLabCaller.of(client()))
+                    .issues("group/sub/project", GitLabPageRequest.byPage())
+                    .all();
+            warnings = logs.getWarnLogs();
+        }
 
-        assertThat(issues).extracting(Issue::id).containsExactly(1L);
-        HTTP.verifyRequested(GET, ISSUES_PATH, 1);
+        assertSoftly(softly -> {
+            softly.assertThat(issues).extracting(Issue::id).containsExactly(1L);
+            softly.assertThat(warnings).singleElement().asString().contains("X-Next-Page");
+            HTTP.verifyRequested(GET, ISSUES_PATH, 1);
+        });
     }
 
     @ParameterizedTest

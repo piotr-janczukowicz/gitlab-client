@@ -4,6 +4,7 @@ import static io.github.piotr_janczukowicz.http.HttpHeaderNames.CONTENT_TYPE;
 import static io.github.piotr_janczukowicz.test.http.StubHttpServer.status;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.piotr_janczukowicz.gitlab.GitLabHeaders;
 import io.github.piotr_janczukowicz.gitlab.client.exception.GitLabApiException;
 import io.github.piotr_janczukowicz.gitlab.client.exception.GitLabForbiddenException;
 import io.github.piotr_janczukowicz.gitlab.client.exception.GitLabNotFoundException;
@@ -48,6 +49,7 @@ public final class GitLabWireVendor implements WireVendor<GitLabClient> {
     private static final String API_ROOT = "/api/v4";
     private static final String THROTTLE = "throttle_authenticated_api";
     private static final String SUDO_USER = "alice";
+    private static final String REQUEST_ID = "req-7f3a";
 
     private GitLabWireVendor() {}
 
@@ -67,7 +69,7 @@ public final class GitLabWireVendor implements WireVendor<GitLabClient> {
                 authentication,
                 GitLabWireVendor.USER_AGENT,
                 configurationBuilder(server, options)
-                        .defaultHeaders(defaultHeaders)
+                        .defaultHeaders(HttpHeaders.of(options.defaultHeaders()).merge(defaultHeaders))
                         .build());
     }
 
@@ -84,7 +86,8 @@ public final class GitLabWireVendor implements WireVendor<GitLabClient> {
                 .transport(transport)
                 .retry(options.retry())
                 .pagination(options.pagination())
-                .mutationInterval(options.mutationInterval());
+                .mutationInterval(options.mutationInterval())
+                .defaultHeaders(HttpHeaders.of(options.defaultHeaders()));
     }
 
     @Override
@@ -147,11 +150,12 @@ public final class GitLabWireVendor implements WireVendor<GitLabClient> {
         return new ErrorCase(
                 code + " with a body",
                 code,
-                Map.of(CONTENT_TYPE, "application/json"),
+                Map.of(CONTENT_TYPE, "application/json", GitLabHeaders.REQUEST_ID, REQUEST_ID),
                 body,
                 typeOf(code),
                 fieldErrors ? "title is missing" : "failed-" + code,
                 failure -> {
+                    assertThat(((GitLabApiException) failure).requestId()).contains(REQUEST_ID);
                     if (fieldErrors) {
                         assertThat(((GitLabValidationException) failure).errors())
                                 .singleElement()
@@ -232,6 +236,16 @@ public final class GitLabWireVendor implements WireVendor<GitLabClient> {
     @Override
     public Class<GitLabRateLimitException> rateLimitException() {
         return GitLabRateLimitException.class;
+    }
+
+    @Override
+    public Map<String, String> standardHeaders() {
+        return Map.of("Accept", "application/json", "User-Agent", USER_AGENT);
+    }
+
+    @Override
+    public Class<GitLabApiException> apiException() {
+        return GitLabApiException.class;
     }
 
     @Override
