@@ -1,5 +1,6 @@
 package io.github.piotr_janczukowicz.gitlab.client.internal;
 
+import io.github.piotr_janczukowicz.gitlab.client.GitLabFlavor;
 import io.github.piotr_janczukowicz.http.client.internal.HttpOriginGuard;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
 import java.net.URI;
@@ -27,6 +28,7 @@ import java.util.Set;
 @SuppressWarnings("java:S1075")
 public final class GitLabApiBase {
 
+    private static final String GITLAB_API_HOST = "gitlab.com";
     private static final String API_ROOT = "/api/v4";
     private static final String GRAPHQL_PATH = "/api/graphql";
 
@@ -63,6 +65,19 @@ public final class GitLabApiBase {
         final String path = withoutTrailingSlashes(uri.getRawPath());
         final String root = path.endsWith(API_ROOT) ? path.substring(0, path.length() - API_ROOT.length()) : path;
         return URI.create(uri.getScheme() + "://" + uri.getRawAuthority() + root + GRAPHQL_PATH);
+    }
+
+    /**
+     * The flavor that the instance root implies. Only the host {@code gitlab.com}, compared without regard to case, is
+     * {@link GitLabFlavor#GITLAB_COM}; any other host is {@link GitLabFlavor#SELF_MANAGED}.
+     * {@link GitLabFlavor#DEDICATED} is never inferred, because GitLab documents no host name pattern for it and
+     * Dedicated instances can use a custom domain (<a href="https://docs.gitlab.com/administration/dedicated/">GitLab
+     * Dedicated</a>).
+     *
+     * @return the implied flavor
+     */
+    public GitLabFlavor impliedFlavor() {
+        return GITLAB_API_HOST.equalsIgnoreCase(uri.getHost()) ? GitLabFlavor.GITLAB_COM : GitLabFlavor.SELF_MANAGED;
     }
 
     /**

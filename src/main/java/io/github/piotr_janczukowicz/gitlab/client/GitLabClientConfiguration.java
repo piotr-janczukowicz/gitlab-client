@@ -368,7 +368,7 @@ public final class GitLabClientConfiguration {
         }
 
         private GitLabFlavor effectiveFlavor() {
-            return flavor != null ? flavor : GitLabFlavor.of(baseUri);
+            return flavor != null ? flavor : GitLabApiBase.of(baseUri).impliedFlavor();
         }
     }
 }

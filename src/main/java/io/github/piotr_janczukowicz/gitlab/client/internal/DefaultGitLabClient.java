@@ -41,7 +41,9 @@ public final class DefaultGitLabClient extends HttpClient implements GitLabClien
         super(http);
         this.rateLimits = rateLimits;
         this.pagination = configuration.pagination();
-        this.flavor = configuration.flavor().orElseGet(() -> GitLabFlavor.of(configuration.baseUri()));
+        this.flavor = configuration
+                .flavor()
+                .orElseGet(() -> GitLabApiBase.of(configuration.baseUri()).impliedFlavor());
         this.tier = configuration.tier().orElse(null);
     }
 
@@ -154,7 +156,10 @@ public final class DefaultGitLabClient extends HttpClient implements GitLabClien
 
         private String describe() {
             return "flavor "
-                    + configuration.flavor().orElseGet(() -> GitLabFlavor.of(configuration.baseUri())) + ", tier "
+                    + configuration
+                            .flavor()
+                            .orElseGet(() ->
+                                    GitLabApiBase.of(configuration.baseUri()).impliedFlavor()) + ", tier "
                     + configuration.tier().map(GitLabTier::toString).orElse("none");
         }
 
