@@ -4,7 +4,6 @@ import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.gitlab.GitLabHeaders;
 import io.github.piotr_janczukowicz.gitlab.client.GitLabClientConfiguration;
-import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitDetector;
 import io.github.piotr_janczukowicz.http.HttpHeaderNames;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProvider;
 import io.github.piotr_janczukowicz.http.client.internal.ClientStack;

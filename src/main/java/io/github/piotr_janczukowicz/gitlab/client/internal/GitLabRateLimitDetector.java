@@ -1,4 +1,4 @@
-package io.github.piotr_janczukowicz.gitlab.client.ratelimit;
+package io.github.piotr_janczukowicz.gitlab.client.internal;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 

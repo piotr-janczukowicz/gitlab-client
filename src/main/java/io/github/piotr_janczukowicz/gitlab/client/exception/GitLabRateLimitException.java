@@ -1,5 +1,7 @@
 package io.github.piotr_janczukowicz.gitlab.client.exception;
 
+import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
+
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitSnapshot;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.HttpMethod;
@@ -28,28 +30,27 @@ public final class GitLabRateLimitException extends GitLabApiException {
     /**
      * Describes a failed response.
      *
-     * @param statusCode HTTP status of the response
      * @param message what went wrong, from the body or the status; cut to a readable length
-     * @param rawBody the body as text, cut to a limit, or {@code null} if there was none
+     * @param response status, body, headers and request of the failed call
      * @param rateLimit the quota that the rate-limit headers of the response describe, or {@code null} if they are
      *     missing or unusable
      * @param retryAt when GitLab will accept a request again, or {@code null} if the response does not say
      * @param limitName the name of the throttle that refused the request, or {@code null} if the response names none
-     * @param headers headers of the response; secrets in them are hidden when the exception is printed
-     * @param method method of the request, or {@code null} if unknown
-     * @param uri URI of the request, or {@code null} if unknown
+     * @throws NullPointerException if {@code response} is {@code null}
      */
     public GitLabRateLimitException(
-            final int statusCode,
             final String message,
-            final @Nullable String rawBody,
+            final ResponseDetails response,
             final @Nullable GitLabRateLimitSnapshot rateLimit,
             final @Nullable Instant retryAt,
-            final @Nullable String limitName,
-            final HttpHeaders headers,
-            final @Nullable HttpMethod method,
-            final @Nullable URI uri) {
-        super(statusCode, message, rawBody, headers, method, uri);
+            final @Nullable String limitName) {
+        super(
+                requireNonNull(response, "response").statusCode(),
+                message,
+                response.rawBody(),
+                response.headers(),
+                response.method(),
+                response.uri());
         this.rateLimit = rateLimit;
         this.retryAt = retryAt;
         this.limitName = limitName;
@@ -97,4 +98,20 @@ public final class GitLabRateLimitException extends GitLabApiException {
     public boolean isBlockedLocally() {
         return RateLimitGateHeaders.isPresent(headers());
     }
+
+    /**
+     * What the failed response and its request were.
+     *
+     * @param statusCode HTTP status of the response
+     * @param rawBody response body as text, or {@code null}
+     * @param headers response headers; secrets in them are hidden when the exception is printed
+     * @param method HTTP method of the request, or {@code null}
+     * @param uri request URI, or {@code null}
+     */
+    public record ResponseDetails(
+            int statusCode,
+            @Nullable String rawBody,
+            HttpHeaders headers,
+            @Nullable HttpMethod method,
+            @Nullable URI uri) {}
 }

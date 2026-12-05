@@ -150,15 +150,12 @@ final class GitLabErrors {
                     ? null
                     : rateLimit.name();
             return new GitLabRateLimitException(
-                    response.statusCode(),
                     parsed.message(),
-                    parsed.rawBody(),
+                    new GitLabRateLimitException.ResponseDetails(
+                            response.statusCode(), parsed.rawBody(), response.headers(), method, uri),
                     rateLimit,
                     retryAt(now, rateLimit),
-                    limitName,
-                    response.headers(),
-                    method,
-                    uri);
+                    limitName);
         }
 
         GitLabApiException invalid() {

@@ -64,13 +64,25 @@ class GitLabApiExceptionTest {
     }
 
     @Test
+    void constructor_shouldThrow_whenRateLimitResponseIsNull() {
+        final Throwable thrown = catchThrowable(() -> new GitLabRateLimitException("d", null, null, null, null));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("response");
+    }
+
+    @Test
     void subclasses_shouldKeepTheStatusAndTheMessage_whenCreated() {
         final List<GitLabApiException> exceptions = List.of(
                 new GitLabUnauthorizedException(401, "a", null, HttpHeaders.empty(), HttpMethod.GET, URI_OF_CALL),
                 new GitLabForbiddenException(403, "b", null, HttpHeaders.empty(), HttpMethod.GET, URI_OF_CALL),
                 new GitLabNotFoundException(404, "c", null, HttpHeaders.empty(), HttpMethod.GET, URI_OF_CALL),
                 new GitLabRateLimitException(
-                        429, "d", null, null, null, null, HttpHeaders.empty(), HttpMethod.GET, URI_OF_CALL),
+                        "d",
+                        new GitLabRateLimitException.ResponseDetails(
+                                429, null, HttpHeaders.empty(), HttpMethod.GET, URI_OF_CALL),
+                        null,
+                        null,
+                        null),
                 new GitLabValidationException(
                         400, "e", null, List.of(), HttpHeaders.empty(), HttpMethod.GET, URI_OF_CALL));
 

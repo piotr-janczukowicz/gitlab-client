@@ -6,7 +6,6 @@ import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.gitlab.client.GitLabClientConfiguration;
 import io.github.piotr_janczukowicz.gitlab.client.exception.GitLabRateLimitException;
-import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitDetector;
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitSnapshot;
 import io.github.piotr_janczukowicz.http.HttpBody;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
