@@ -20,7 +20,7 @@
   <properties>
     <common-core.version>10-SNAPSHOT</common-core.version>
     <junit.parallel.enabled>true</junit.parallel.enabled>
-    <test.module.args>--add-modules jdk.httpserver --add-reads io.github.piotr_janczukowicz.gitlabclient=jdk.httpserver --add-opens io.github.piotr_janczukowicz.gitlabclient/io.github.piotr_janczukowicz.architecture=common.core</test.module.args>
+    <test.module.args>--add-modules jdk.httpserver --add-reads io.github.piotr_janczukowicz.gitlabclient=jdk.httpserver --add-opens io.github.piotr_janczukowicz.gitlabclient/io.github.piotr_janczukowicz.architecture=common.core --add-opens io.github.piotr_janczukowicz.gitlabclient/io.github.piotr_janczukowicz.test=ALL-UNNAMED --add-opens io.github.piotr_janczukowicz.gitlabclient/io.github.piotr_janczukowicz.test.model=tools.jackson.databind,ALL-UNNAMED</test.module.args>
   </properties>
 
   <dependencies>
