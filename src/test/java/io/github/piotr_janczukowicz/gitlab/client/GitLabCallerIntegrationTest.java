@@ -1,15 +1,22 @@
 package io.github.piotr_janczukowicz.gitlab.client;
 
 import static io.github.piotr_janczukowicz.http.HttpMethod.GET;
+import static io.github.piotr_janczukowicz.http.HttpMethod.POST;
+import static io.github.piotr_janczukowicz.http.HttpMethod.PUT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
+import io.github.piotr_janczukowicz.http.HttpBody;
+import io.github.piotr_janczukowicz.http.MultipartFormData;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
+import io.github.piotr_janczukowicz.test.http.StubHttpServer.RecordedRequest;
 import io.github.piotr_janczukowicz.testsupport.client.AbstractCallerIntegrationTest;
+import io.github.piotr_janczukowicz.testsupport.client.WireOptions;
 import io.github.piotr_janczukowicz.testsupport.client.WireVendor;
 import io.github.piotr_janczukowicz.uri.PathTemplate;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -84,5 +91,43 @@ class GitLabCallerIntegrationTest extends AbstractCallerIntegrationTest<GitLabCl
         final Throwable thrown = catchThrowable(() -> new ProjectsApi(null));
 
         assertThat(thrown).isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void multipart_shouldSendTheFileWithTheBearerToken_whenAProjectUploadIsPosted() throws Exception {
+        stub(POST, "/projects/1/uploads", json(201, "{\"url\":\"/uploads/abc/a.txt\"}"));
+        final GitLabCaller caller = GitLabCaller.of(client());
+        final MultipartFormData form = MultipartFormData.builder()
+                .file("file", "a.txt", "text/plain", "content".getBytes(StandardCharsets.UTF_8))
+                .build();
+
+        caller.send(caller.multipart(HttpCall.post("/projects/1/uploads"), form));
+
+        final RecordedRequest sent = requests().get(0);
+        assertSoftly(softly -> {
+            softly.assertThat(sent.header("Authorization"))
+                    .contains("Bearer " + WireOptions.defaults().token());
+            softly.assertThat(sent.header("Content-Type"))
+                    .hasValueSatisfying(type -> assertThat(type).startsWith("multipart/form-data; boundary="));
+            softly.assertThat(sent.bodyText()).contains("name=\"file\"", "filename=\"a.txt\"", "content");
+        });
+    }
+
+    @Test
+    void binary_shouldPutTheBytesAsAnOctetStream_whenAGenericPackageFileIsUploaded() throws Exception {
+        final String path = "/projects/1/packages/generic/tool/1.0.0/tool.bin";
+        stub(PUT, path, json(201, "{\"message\":\"201 Created\"}"));
+        final GitLabCaller caller = GitLabCaller.of(client());
+        final byte[] bytes = {0, 1, 2, (byte) 255};
+
+        caller.send(caller.binary(HttpCall.put(path), HttpBody.of(bytes), "application/octet-stream"));
+
+        final RecordedRequest sent = requests().get(0);
+        assertSoftly(softly -> {
+            softly.assertThat(sent.body()).isEqualTo(bytes);
+            softly.assertThat(sent.header("Content-Type")).contains("application/octet-stream");
+            softly.assertThat(sent.header("Authorization"))
+                    .contains("Bearer " + WireOptions.defaults().token());
+        });
     }
 }

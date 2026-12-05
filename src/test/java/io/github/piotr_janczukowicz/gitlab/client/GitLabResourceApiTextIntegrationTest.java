@@ -76,4 +76,21 @@ class GitLabResourceApiTextIntegrationTest {
                 GitLabClientConfiguration.builder().baseUri(HTTP.baseUri()).build();
         return GitLabClients.create(AuthenticationProviders.bearer("token"), "gitlab-test/1.0", configuration);
     }
+
+    @Test
+    void fetchText_shouldDecodeWithTheCharsetOfTheAnswer_whenItIsNotUtf8() throws IOException {
+        HTTP.stub(
+                GET,
+                "/api/v4/legacy.txt",
+                StubHttpServer.status(200)
+                        .header(HttpHeaderNames.CONTENT_TYPE, "text/plain; charset=ISO-8859-1")
+                        .body("café".getBytes(StandardCharsets.ISO_8859_1)));
+
+        final String text;
+        try (GitLabClient client = client()) {
+            text = new TextApi(GitLabCaller.of(client)).text(HttpCall.get("/legacy.txt"));
+        }
+
+        assertThat(text).isEqualTo("café");
+    }
 }

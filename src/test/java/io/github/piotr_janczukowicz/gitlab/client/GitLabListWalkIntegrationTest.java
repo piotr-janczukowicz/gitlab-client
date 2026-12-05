@@ -12,8 +12,10 @@ import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequest;
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPageRequestKind;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
+import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
 import io.github.piotr_janczukowicz.json.JsonTypes;
 import io.github.piotr_janczukowicz.testsupport.client.AbstractListWalkIntegrationTest;
+import io.github.piotr_janczukowicz.testsupport.client.WireOptions;
 import io.github.piotr_janczukowicz.testsupport.client.WireVendor;
 import io.github.piotr_janczukowicz.uri.PathTemplate;
 import java.io.IOException;
@@ -21,6 +23,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class GitLabListWalkIntegrationTest extends AbstractListWalkIntegrationTest<GitLabClient> {
 
@@ -225,5 +229,126 @@ class GitLabListWalkIntegrationTest extends AbstractListWalkIntegrationTest<GitL
         assertThat(issues).extracting(Issue::id).containsExactly(7L);
         HTTP.verifyQueryParam(GET, ISSUES_PATH, "pagination", "keyset");
         HTTP.verifyQueryParam(GET, ISSUES_PATH, "state", "opened");
+    }
+
+    @Test
+    void list_shouldEndTheWalk_whenTheLinkHasNoNextEvenIfXNextPageIsSet() throws IOException {
+        HTTP.stub(
+                GET,
+                ISSUES_PATH,
+                json("[{\"id\":1,\"title\":\"a\"}]")
+                        .header("Link", "<" + HTTP.uri(ISSUES_PATH) + "?page=1>; rel=\"first\"")
+                        .header("X-Next-Page", "2"));
+
+        final List<Issue> issues = new IssuesApi(GitLabCaller.of(client()))
+                .issues("group/sub/project", GitLabPageRequest.byPage())
+                .all();
+
+        assertThat(issues).extracting(Issue::id).containsExactly(1L);
+        HTTP.verifyRequested(GET, ISSUES_PATH, 1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "0", "next", "-1"})
+    void list_shouldEndTheWalk_whenXNextPageIsNotAPositiveWholeNumber(final String value) throws IOException {
+        HTTP.stub(GET, ISSUES_PATH, json("[{\"id\":1,\"title\":\"a\"}]").header("X-Next-Page", value));
+
+        final List<Issue> issues = new IssuesApi(GitLabCaller.of(client()))
+                .issues("group/sub/project", GitLabPageRequest.byPage())
+                .all();
+
+        assertThat(issues).hasSize(1);
+        HTTP.verifyRequested(GET, ISSUES_PATH, 1);
+    }
+
+    @Test
+    void list_shouldReplaceThePageParameter_whenTheQueryHoldsOneAndTheServerSendsXNextPage() throws IOException {
+        HTTP.stub(
+                GET,
+                NUMBERED_PATH,
+                Map.of("page", "1"),
+                json("[{\"id\":1,\"title\":\"a\"}]").header("X-Next-Page", "2"));
+        HTTP.stub(GET, NUMBERED_PATH, Map.of("page", "2"), json("[{\"id\":2,\"title\":\"b\"}]"));
+
+        final List<Issue> issues = new IssuesApi(GitLabCaller.of(client()))
+                .issues("1", GitLabPageRequest.byPage())
+                .all();
+
+        assertThat(issues).extracting(Issue::id).containsExactly(1L, 2L);
+        HTTP.verifyRequested(GET, NUMBERED_PATH, 2);
+    }
+
+    @Test
+    void list_shouldEndTheKeysetWalk_whenThereIsNoLinkEvenIfXNextPageIsSet() throws IOException {
+        HTTP.stub(GET, NUMBERED_PATH, json("[{\"id\":1,\"title\":\"a\"}]").header("X-Next-Page", "2"));
+
+        final List<Issue> issues = GitLabCaller.of(client())
+                .list(
+                        HttpCall.get("/projects/1/issues"),
+                        GitLabKeysetRequest.of("id", "asc", 1),
+                        GitLabListSpec.pagesAndKeyset(JsonTypes.listOf(Issue.class)))
+                .all();
+
+        assertThat(issues).hasSize(1);
+        HTTP.verifyRequested(GET, NUMBERED_PATH, 1);
+    }
+
+    @Test
+    void list_shouldSendNothing_whenAKeysetRequestAsksForMoreThan100PerPage() {
+        HTTP.stub(GET, NUMBERED_PATH, json("[]"));
+        final GitLabCaller caller = GitLabCaller.of(client());
+        final HttpCall call = HttpCall.get("/projects/1/issues");
+        final GitLabListSpec<Issue> spec = GitLabListSpec.pagesAndKeyset(JsonTypes.listOf(Issue.class));
+
+        final Throwable thrown =
+                catchThrowable(() -> caller.list(call, GitLabKeysetRequest.of("id", "asc", 101), spec));
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+        HTTP.verifyRequested(GET, NUMBERED_PATH, 0);
+    }
+
+    @Test
+    void list_shouldWalkRelativeAndAbsoluteLinks_whenTheInstanceRunsUnderARelativeUrlRoot() throws IOException {
+        final String root = "/gitlab/api/v4/projects/1/issues";
+        HTTP.stub(
+                GET,
+                root,
+                Map.of("page", "1"),
+                json("[{\"id\":1,\"title\":\"a\"}]").header("Link", "<" + root + "?page=2>; rel=\"next\""));
+        HTTP.stub(
+                GET,
+                root,
+                Map.of("page", "2"),
+                json("[{\"id\":2,\"title\":\"b\"}]").header("Link", "<" + HTTP.uri(root) + "?page=3>; rel=\"next\""));
+        HTTP.stub(GET, root, Map.of("page", "3"), json("[{\"id\":3,\"title\":\"c\"}]"));
+        final GitLabClient client = GitLabWireVendor.client(
+                HTTP.uri("/gitlab"),
+                WireOptions.defaults(),
+                AuthenticationProviders.bearer("token"),
+                HttpHeaders.empty());
+
+        final List<Issue> issues =
+                new IssuesApi(GitLabCaller.of(client)).issuesOf(Map.of()).all();
+        client.close();
+
+        assertThat(issues).extracting(Issue::id).containsExactly(1L, 2L, 3L);
+        HTTP.verifyRequested(GET, root, 3);
+    }
+
+    @Test
+    void list_shouldKeepTheEncodedProjectPath_whenTheLinkIsRelativeAndNamesIt() throws IOException {
+        HTTP.stub(
+                GET,
+                ISSUES_PATH,
+                Map.of("page", "1"),
+                json("[{\"id\":1,\"title\":\"a\"}]").header("Link", "<" + ISSUES_PATH + "?page=2>; rel=\"next\""));
+        HTTP.stub(GET, ISSUES_PATH, Map.of("page", "2"), json("[{\"id\":2,\"title\":\"b\"}]"));
+
+        final List<Issue> issues = new IssuesApi(GitLabCaller.of(client()))
+                .issues("group/sub/project", GitLabPageRequest.byPage())
+                .all();
+
+        assertThat(issues).extracting(Issue::id).containsExactly(1L, 2L);
+        HTTP.verifyRequested(GET, ISSUES_PATH, 2);
     }
 }

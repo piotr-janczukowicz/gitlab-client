@@ -1,6 +1,7 @@
 package io.github.piotr_janczukowicz.gitlab.client;
 
 import static io.github.piotr_janczukowicz.http.HttpMethod.GET;
+import static io.github.piotr_janczukowicz.http.HttpMethod.POST;
 import static io.github.piotr_janczukowicz.http.HttpStatus.NOT_FOUND;
 import static io.github.piotr_janczukowicz.http.HttpStatus.OK;
 import static io.github.piotr_janczukowicz.test.http.StubHttpServer.status;
@@ -9,6 +10,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.gitlab.client.exception.GitLabNotFoundException;
+import io.github.piotr_janczukowicz.gitlab.client.exception.GitLabRateLimitException;
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitListener;
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitSnapshot;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
@@ -136,6 +138,27 @@ class GitLabClientRateLimitIntegrationTest extends AbstractRateLimitIntegrationT
                     .isExactlyInstanceOf(
                             io.github.piotr_janczukowicz.gitlab.client.exception.GitLabForbiddenException.class);
             softly.assertThat(requestCount(GET, "/forbidden")).isEqualTo(1);
+        });
+    }
+
+    @Test
+    void send_shouldHoldOnlyTheMethodAndPathThatWereLimited_whenA429HasNoRateLimitHeaders() throws Exception {
+        stub(POST, "/projects", status(429).header("Retry-After", "86400"));
+        stub(GET, "/projects/1", status(OK).body(EMPTY_OBJECT));
+        final GitLabCaller caller = GitLabCaller.of(client());
+
+        final Throwable creation = catchThrowable(() -> caller.send(HttpCall.post("/projects")));
+        final int read = caller.send(HttpCall.get("/projects/1")).statusCode();
+        final Throwable creationAgain = catchThrowable(() -> caller.send(HttpCall.post("/projects")));
+
+        assertSoftly(softly -> {
+            softly.assertThat(creation).isInstanceOf(GitLabRateLimitException.class);
+            softly.assertThat(read).isEqualTo(OK.code());
+            softly.assertThat(creationAgain)
+                    .isInstanceOfSatisfying(
+                            GitLabRateLimitException.class,
+                            limited -> assertThat(limited.isBlockedLocally()).isTrue());
+            softly.assertThat(requestCount(POST, "/projects")).isEqualTo(1);
         });
     }
 }
