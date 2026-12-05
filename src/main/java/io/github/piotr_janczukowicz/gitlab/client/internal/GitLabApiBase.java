@@ -51,18 +51,6 @@ public record GitLabApiBase(URI instanceRoot) {
     }
 
     /**
-     * The URI that request paths are resolved against.
-     *
-     * @return the instance root, its sub-path kept, followed by {@code /api/v4/}; the same URI whether or not the root
-     *     already ended in {@code /api/v4}
-     */
-    public URI apiUri() {
-        final String path = withoutTrailingSlashes(instanceRoot.getRawPath());
-        final String apiPath = path.endsWith(API_ROOT) ? path : path + API_ROOT;
-        return URI.create(instanceRoot.getScheme() + "://" + instanceRoot.getRawAuthority() + apiPath + "/");
-    }
-
-    /**
      * The URI of the GraphQL endpoint, a sibling of the REST API below the same instance root.
      *
      * @return the instance root, its sub-path kept, followed by {@code /api/graphql}, with no trailing slash; the same
@@ -75,12 +63,24 @@ public record GitLabApiBase(URI instanceRoot) {
     }
 
     /**
+     * The URI that request paths are resolved against.
+     *
+     * @return the instance root, its sub-path kept, followed by {@code /api/v4/}; the same URI whether or not the root
+     *     already ended in {@code /api/v4}
+     */
+    URI apiUri() {
+        final String path = withoutTrailingSlashes(instanceRoot.getRawPath());
+        final String apiPath = path.endsWith(API_ROOT) ? path : path + API_ROOT;
+        return URI.create(instanceRoot.getScheme() + "://" + instanceRoot.getRawAuthority() + apiPath + "/");
+    }
+
+    /**
      * The origin guard of a client of this instance: it accepts what {@link HttpOriginGuard} accepts under
      * {@link #apiUri()}, and additionally a {@code POST} to {@link #graphqlUri()}, which lies outside that path.
      *
      * @return the guard
      */
-    public HttpOriginGuard originGuard() {
+    HttpOriginGuard originGuard() {
         return new HttpOriginGuard(apiUri(), Set.of(graphqlUri()));
     }
 
