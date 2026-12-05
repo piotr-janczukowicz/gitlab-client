@@ -96,6 +96,16 @@ public final class GitLabWireVendor implements WireVendor<GitLabClient> {
     }
 
     @Override
+    public String graphqlPath() {
+        return "/api/graphql";
+    }
+
+    @Override
+    public HttpCall graphqlCall(final GitLabClient client) {
+        return GitLabCaller.of(client).graphql();
+    }
+
+    @Override
     public String apiRoot() {
         return API_ROOT;
     }
