@@ -83,8 +83,8 @@ class GitLabErrorMapperTest {
                 .isInstanceOfSatisfying(
                         GitLabRateLimitException.class,
                         failure -> assertSoftly(softly -> {
-                            softly.assertThat(failure.retryAt()).contains(NOW.plusSeconds(30));
-                            softly.assertThat(failure.throttle()).contains("throttle_authenticated_api");
+                            softly.assertThat(failure.retryAt()).contains(NOW.plusSeconds(90));
+                            softly.assertThat(failure.limitName()).contains("throttle_authenticated_api");
                             softly.assertThat(failure.rateLimit()).hasValueSatisfying(quota -> {
                                 softly.assertThat(quota.limit()).isEqualTo(2000);
                                 softly.assertThat(quota.remaining()).isZero();
@@ -107,7 +107,7 @@ class GitLabErrorMapperTest {
                         GitLabRateLimitException.class,
                         failure -> assertSoftly(softly -> {
                             softly.assertThat(failure.retryAt()).contains(NOW.plusSeconds(90));
-                            softly.assertThat(failure.throttle()).isEmpty();
+                            softly.assertThat(failure.limitName()).isEmpty();
                         }));
     }
 
@@ -123,7 +123,7 @@ class GitLabErrorMapperTest {
                         failure -> assertSoftly(softly -> {
                             softly.assertThat(failure.retryAt()).contains(NOW.plusSeconds(7));
                             softly.assertThat(failure.rateLimit()).isEmpty();
-                            softly.assertThat(failure.throttle()).isEmpty();
+                            softly.assertThat(failure.limitName()).isEmpty();
                         }));
     }
 

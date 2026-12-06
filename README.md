@@ -1,6 +1,6 @@
 # gitlab-client
 
-Java 21 transport for the GitLab REST API: an authenticated, retrying, rate-limit aware HTTP client for gitlab.com,
+Java 21 transport for the GitLab APIs: an authenticated, retrying, rate-limit aware HTTP client for gitlab.com,
 GitLab Dedicated and self-managed GitLab, with GitLab's error mapping, tier guard and pagination built in.
 
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.piotr-janczukowicz/gitlab-client)](https://central.sonatype.com/artifact/io.github.piotr-janczukowicz/gitlab-client)
@@ -19,7 +19,7 @@ GitLab Dedicated and self-managed GitLab, with GitLab's error mapping, tier guar
   have reached GitLab.
 - **Errors.** A failed response becomes a typed exception (`GitLabNotFoundException`, `GitLabRateLimitException`,
   `GitLabValidationException`, ...) that carries GitLab's message and validation errors.
-- **Pagination.** Offset and keyset pages are followed lazily as a `GitLabPage`, with a page limit and a guard against a
+- **Pagination.** Numbered and keyset pages are followed lazily as a `GitLabPage`, with a page limit and a guard against a
   `Link` that leaves the API.
 - **Self-managed GitLab.** The flavor comes from the host, a sub-path for a relative URL root is supported, and a call can
   be rejected before it is sent when the configured tier lacks the operation.
@@ -54,20 +54,31 @@ try (GitLabClient client = GitLabClients.create(
 `Optional` on a 404, and `list` returns a `GitLabPage`. A library that models GitLab's operations builds its calls and
 hands them to the caller.
 
+The GraphQL endpoint of an instance, `<instance>/api/graphql`, is a sibling of `/api/v4`, so no path reaches it.
+`graphql()` returns the `POST` to it: add a JSON document with `json`, or a document with uploads with `multipart`, and
+`send` it. It goes through the same authentication, retries, rate limits and error mapping as every other call, and the
+client sends it only to its own instance. A client whose credentials are a CI/CD job token has no GraphQL call:
+`graphql()` throws an `IllegalStateException`.
+
+```java
+HttpCall call = caller.json(caller.graphql(), Map.of("query", "{ currentUser { id } }"));
+HttpResponse response = caller.send(call);
+```
+
 ## Authentication
 
 ```java
 // a personal, project or group access token, sent as Authorization: Bearer
 GitLabAuthenticationProviders.personalToken(token);
 
-// an OAuth 2.0 token, which lasts two hours: use a rotating token for a long-lived client
+// an OAuth 2.0 token, which lasts two hours: use AuthenticationProviders.bearer(identity, supplier) for a long-lived client
 GitLabAuthenticationProviders.oauth(token);
 
 // the token of a CI/CD job, sent as the JOB-TOKEN header
 GitLabAuthenticationProviders.jobToken(jobToken);
 
 // a token that you replace over time; the identity keeps the rate-limit state and the cache
-GitLabAuthenticationProviders.rotatingToken("ci-bot", tokens::current);
+AuthenticationProviders.bearer("ci-bot", tokens::current);
 ```
 
 A token is never put in the query string and never shows in `toString`. Deploy tokens cannot be used with the GitLab API,
@@ -99,11 +110,9 @@ The [user guide](docs/guide/README.md) has a chapter for each topic below.
 
 ## Disclaimer
 
-This library is the transport of the other libraries in this family, and it is mainly tested against mock servers. It is
-new and not yet proven in production. It is not affiliated with, endorsed by or sponsored by GitLab Inc.; GitLab is a
-trademark of its owner.
+**gitlab-client is tested with unit tests against recorded and mocked responses that follow the API description GitLab publishes. Verify the behavior of any operation you depend on before using it in production. This library is new and not yet proven in production.**
 
-**Verify the behavior of any call you depend on before using it in production.**
+It is not affiliated with, endorsed by or sponsored by GitLab Inc.; GitLab is a trademark of its owner.
 
 ## License
 

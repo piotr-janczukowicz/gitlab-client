@@ -2,11 +2,15 @@ package io.github.piotr_janczukowicz.gitlab.client;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
+/** The subscription tiers of a GitLab instance, from the lowest to the highest. */
 public enum GitLabTier {
+    /** The free tier. */
     FREE,
 
+    /** The Premium tier, which includes everything in {@link #FREE}. */
     PREMIUM,
 
+    /** The Ultimate tier, which includes everything in {@link #PREMIUM}. */
     ULTIMATE;
 
     /**

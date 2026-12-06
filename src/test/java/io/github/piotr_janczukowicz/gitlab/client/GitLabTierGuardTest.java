@@ -35,6 +35,33 @@ class GitLabTierGuardTest {
     }
 
     @Test
+    void requireTier_shouldThrowAnUnsupportedOperation_whenTheConfiguredTierIsLower() {
+        final GitLabCaller caller = caller(GitLabFlavor.SELF_MANAGED, GitLabTier.FREE);
+
+        final Throwable thrown = catchThrowable(() -> caller.requireTier(GitLabTier.ULTIMATE, "listEpics"));
+
+        assertThat(thrown).isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void requireTier_shouldRefuseThroughTheResourceApi_whenTheConfiguredTierIsLower() {
+        final TestApi api = new TestApi(caller(GitLabFlavor.SELF_MANAGED, GitLabTier.FREE));
+
+        final Throwable thrown = catchThrowable(() -> api.requireTierOf(GitLabTier.PREMIUM, "getGroupSaml"));
+
+        assertThat(thrown).isInstanceOf(GitLabTierException.class).hasMessageContaining("getGroupSaml");
+    }
+
+    @Test
+    void requireTier_shouldPassThroughTheResourceApi_whenTheConfiguredTierIsHighEnough() {
+        final TestApi api = new TestApi(caller(GitLabFlavor.SELF_MANAGED, GitLabTier.ULTIMATE));
+
+        final Throwable thrown = catchThrowable(() -> api.requireTierOf(GitLabTier.PREMIUM, "getGroupSaml"));
+
+        assertThat(thrown).isNull();
+    }
+
+    @Test
     void requireTier_shouldExposeTheOperationAndBothTiers_whenItRefuses() {
         final GitLabCaller caller = caller(GitLabFlavor.SELF_MANAGED, GitLabTier.PREMIUM);
 
@@ -43,7 +70,7 @@ class GitLabTierGuardTest {
         final GitLabTierException exception = (GitLabTierException) thrown;
         assertSoftly(softly -> {
             softly.assertThat(exception.operation()).isEqualTo("listEpics");
-            softly.assertThat(exception.required()).isEqualTo(GitLabTier.ULTIMATE);
+            softly.assertThat(exception.requiredTier()).isEqualTo(GitLabTier.ULTIMATE);
             softly.assertThat(exception.configuredTier()).isEqualTo(GitLabTier.PREMIUM);
         });
     }
@@ -183,6 +210,8 @@ class GitLabTierGuardTest {
     private static final class Annotated {
 
         @RequiresTier(GitLabTier.PREMIUM)
-        void premiumOperation() {}
+        void premiumOperation() {
+            throw new UnsupportedOperationException("only the annotation of this method is read");
+        }
     }
 }

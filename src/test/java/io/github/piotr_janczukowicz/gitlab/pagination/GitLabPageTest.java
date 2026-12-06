@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
+import io.github.piotr_janczukowicz.pagination.PageWalk;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -146,8 +147,8 @@ class GitLabPageTest {
         });
     }
 
-    private static GitLabPageWalk<String> staleWalk() {
-        return new GitLabPageWalk<>() {
+    private static PageWalk<GitLabPage<String>> staleWalk() {
+        return new PageWalk<>() {
             @Override
             public Optional<GitLabPage<String>> loadNext(final GitLabPage<String> current) {
                 return Optional.empty();
@@ -160,8 +161,8 @@ class GitLabPageTest {
         };
     }
 
-    private GitLabPageWalk<String> walk(final Function<GitLabPage<String>, Optional<GitLabPage<String>>> loader) {
-        return new GitLabPageWalk<>() {
+    private PageWalk<GitLabPage<String>> walk(final Function<GitLabPage<String>, Optional<GitLabPage<String>>> loader) {
+        return new PageWalk<>() {
             @Override
             public Optional<GitLabPage<String>> loadNext(final GitLabPage<String> current) {
                 return loader.apply(current);

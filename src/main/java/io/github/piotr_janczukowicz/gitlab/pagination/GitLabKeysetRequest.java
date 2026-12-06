@@ -3,8 +3,6 @@ package io.github.piotr_janczukowicz.gitlab.pagination;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireAtLeast;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNotBlank;
 
-import java.util.Map;
-import java.util.OptionalInt;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
@@ -58,17 +56,5 @@ public record GitLabKeysetRequest(
      */
     public static GitLabKeysetRequest of(final String orderBy, final String sort, final int perPage) {
         return new GitLabKeysetRequest(orderBy, sort, perPage);
-    }
-
-    @Override
-    public OptionalInt perPage() {
-        return pageSize == null ? OptionalInt.empty() : OptionalInt.of(pageSize);
-    }
-
-    @Override
-    public void addQuery(final Map<String, String> query) {
-        query.put("pagination", "keyset");
-        query.put("order_by", orderBy);
-        query.put("sort", sort);
     }
 }

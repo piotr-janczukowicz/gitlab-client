@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-import io.github.piotr_janczukowicz.gitlab.GitLabErrorBody;
-import io.github.piotr_janczukowicz.gitlab.GitLabErrorBody.FieldError;
+import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabErrorBody;
+import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabErrorBody.FieldError;
 import io.github.piotr_janczukowicz.json.JsonDecodeException;
 import java.util.List;
 import org.junit.jupiter.api.Test;

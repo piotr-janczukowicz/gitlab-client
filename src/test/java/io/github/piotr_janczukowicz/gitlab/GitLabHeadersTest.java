@@ -11,8 +11,14 @@ import org.junit.jupiter.api.Test;
 class GitLabHeadersTest {
 
     @Test
-    void sudo_shouldBeTheHeaderNameGitLabDocuments() {
+    void sudo_shouldBeTheDocumentedName_whenRead() {
         assertThat(GitLabHeaders.SUDO).isEqualTo("Sudo");
+    }
+
+    @Test
+    void credentialHeaders_shouldBeTheDocumentedNames_whenRead() {
+        assertThat(GitLabHeaders.PRIVATE_TOKEN).isEqualTo("PRIVATE-TOKEN");
+        assertThat(GitLabHeaders.JOB_TOKEN).isEqualTo("JOB-TOKEN");
     }
 
     @Test
