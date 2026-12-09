@@ -1,5 +1,7 @@
 package io.github.piotr_janczukowicz.gitlab.client.internal;
 
+import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
+
 import io.github.piotr_janczukowicz.gitlab.client.GitLabFlavor;
 import io.github.piotr_janczukowicz.http.client.internal.HttpOriginGuard;
 import io.github.piotr_janczukowicz.http.uri.HttpUris;
@@ -35,7 +37,7 @@ public final class GitLabApiBase {
     private final URI uri;
 
     private GitLabApiBase(final URI uri) {
-        HttpUris.withTrailingSlash(uri, "baseUri");
+        HttpUris.withTrailingSlash(requireNonNull(uri, "uri"), "baseUri");
         this.uri = uri;
     }
 

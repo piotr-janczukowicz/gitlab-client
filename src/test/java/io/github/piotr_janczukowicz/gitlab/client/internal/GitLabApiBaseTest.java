@@ -92,7 +92,7 @@ class GitLabApiBaseTest {
     void of_shouldRefuse_whenInstanceRootIsNull() {
         final Throwable thrown = catchThrowable(() -> GitLabApiBase.of(null));
 
-        assertThat(thrown).isInstanceOf(NullPointerException.class);
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("uri");
     }
 
     @ParameterizedTest
