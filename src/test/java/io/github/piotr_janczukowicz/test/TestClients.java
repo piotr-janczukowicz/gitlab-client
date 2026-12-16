@@ -30,7 +30,7 @@ public final class TestClients {
     }
 
     public static GitLabClientConfiguration.Builder configurationBuilder(final URI baseUri) {
-        return GitLabClientConfiguration.builder().baseUri(baseUri);
+        return GitLabClientConfiguration.builder().settings(s -> s.baseUri(baseUri));
     }
 
     public static GitLabClientConfiguration configuration(final URI baseUri) {

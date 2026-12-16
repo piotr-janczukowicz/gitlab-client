@@ -48,7 +48,9 @@ class ClientStacksRateLimitTest {
                         scripted.transport(),
                         AuthenticationProviders.bearer("token"),
                         "gitlab-test/1.0",
-                        GitLabClientConfiguration.builder().baseUri(BASE).build(),
+                        GitLabClientConfiguration.builder()
+                                .settings(s -> s.baseUri(BASE))
+                                .build(),
                         (transport, retry, detector) -> {
                             installed.set(detector);
                             return transport;
@@ -204,7 +206,7 @@ class ClientStacksRateLimitTest {
                 "RateLimit-Name", "throttle_authenticated_api"));
         final List<GitLabRateLimitSnapshot> told = new ArrayList<>();
         final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
-                .baseUri(BASE)
+                .settings(s -> s.baseUri(BASE))
                 .rateLimitListener(told::add)
                 .build();
 
@@ -268,7 +270,10 @@ class ClientStacksRateLimitTest {
 
     private DefaultGitLabClient client(final ScriptedTransport scripted) {
         return client(
-                scripted, GitLabClientConfiguration.builder().baseUri(BASE).build());
+                scripted,
+                GitLabClientConfiguration.builder()
+                        .settings(s -> s.baseUri(BASE))
+                        .build());
     }
 
     private DefaultGitLabClient client(

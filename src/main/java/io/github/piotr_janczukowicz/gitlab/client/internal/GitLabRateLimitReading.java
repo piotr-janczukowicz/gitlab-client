@@ -7,9 +7,7 @@ import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitSnaps
 import io.github.piotr_janczukowicz.http.HttpHeaders;
 import io.github.piotr_janczukowicz.http.client.internal.RateLimitHeaders;
 import io.github.piotr_janczukowicz.http.client.internal.RateLimitTracker;
-import io.github.piotr_janczukowicz.util.StringUtils;
 import java.time.Instant;
-import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -63,10 +61,8 @@ final class GitLabRateLimitReading implements RateLimitTracker.Reader<GitLabRate
         if (quota.isEmpty()) {
             return Optional.empty();
         }
-        final String name = Objects.requireNonNullElse(
-                StringUtils.stripToNull(
-                        headers.get(GitLabHeaders.RATE_LIMIT_NAME).orElse(null)),
-                GitLabRateLimitSnapshot.UNKNOWN_NAME);
+        final String name =
+                RateLimitHeaders.name(headers, GitLabHeaders.RATE_LIMIT_NAME, GitLabRateLimitSnapshot.UNKNOWN_NAME);
         return Optional.of(new GitLabRateLimitSnapshot(
                 name, quota.get().limit(), quota.get().remaining(), quota.get().resetAt(), observedAt));
     }

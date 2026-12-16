@@ -154,8 +154,8 @@ public final class GitLabListSpec<T> {
      */
     void requireSupported(final GitLabPageRequest request) {
         shape.requireSupported(
-                GitLabPageRequestKind.of(requireNonNull(request, "request")),
-                GitLabListQueries.perPage(request).isPresent());
+                GitLabListQueries.INSTANCE.kindOf(requireNonNull(request, "request")),
+                GitLabListQueries.INSTANCE.pageSize(request).isPresent());
     }
 
     /**
@@ -187,9 +187,8 @@ public final class GitLabListSpec<T> {
                 codec,
                 pagination,
                 call,
-                GitLabPageRequestKind.of(request),
-                GitLabListQueries.perPage(request).isPresent(),
-                GitLabListQueries.queryOf(request),
+                request,
+                GitLabListQueries.INSTANCE,
                 shape,
                 next(request),
                 this::page);

@@ -93,7 +93,7 @@ class GitLabClientTest {
     void get_shouldApplyExtraHeaders_whenHttpHeadersProvided() throws IOException {
         when(transport.execute(any())).thenReturn(okResponse());
         final GitLabClientConfiguration config = TestClients.configurationBuilder(GITLAB_BASE)
-                .defaultHeaders(HttpHeaders.of("X-Custom", "from-headers"))
+                .settings(s -> s.defaultHeaders(HttpHeaders.of("X-Custom", "from-headers")))
                 .build();
 
         try (final GitLabClient client = TestGitLabClients.raw(transport, config, TestClients.auth())) {
@@ -340,7 +340,7 @@ class GitLabClientTest {
     void get_shouldOverrideDefaultHeaders_whenExtraHeadersProvided() throws IOException {
         when(transport.execute(any())).thenReturn(okResponse());
         final GitLabClientConfiguration config = TestClients.configurationBuilder(GITLAB_BASE)
-                .defaultHeaders(HttpHeaders.of(Map.of(ACCEPT, "text/plain", "X-Custom", "value")))
+                .settings(s -> s.defaultHeaders(HttpHeaders.of(Map.of(ACCEPT, "text/plain", "X-Custom", "value"))))
                 .build();
 
         try (final GitLabClient client = TestGitLabClients.raw(transport, config, TestClients.auth())) {
@@ -435,7 +435,7 @@ class GitLabClientTest {
     void build_shouldBuild_whenPlainHttpIsAllowedExplicitly() {
         final GitLabClientConfiguration config = TestClients.configurationBuilder(
                         URI.create("http://gitlab.example.test/"))
-                .allowInsecureHttp(true)
+                .settings(s -> s.allowInsecureHttp(true))
                 .build();
 
         try (final GitLabClient client = DefaultGitLabClient.builder(transport, config, TestClients.auth())
@@ -535,7 +535,7 @@ class GitLabClientTest {
         final PaginationConfiguration pagination =
                 PaginationConfiguration.builder().maxPages(2).perPage(30).build();
         final GitLabClientConfiguration config = TestClients.configurationBuilder(GITLAB_BASE)
-                .pagination(pagination)
+                .settings(s -> s.pagination(pagination))
                 .build();
 
         final GitLabClient client = DefaultGitLabClient.builder(transport, config, TestClients.auth())
@@ -811,7 +811,7 @@ class GitLabClientTest {
         when(transport.execute(any()))
                 .thenReturn(redirect(HttpStatus.FOUND, "https://example.test/user"), okResponse());
         final GitLabClientConfiguration config = TestClients.configurationBuilder(GITLAB_BASE)
-                .defaultHeaders(HttpHeaders.of(Map.of("X-Custom", "secret")))
+                .settings(s -> s.defaultHeaders(HttpHeaders.of(Map.of("X-Custom", "secret"))))
                 .build();
 
         try (final GitLabClient client = TestGitLabClients.raw(transport, config, TestClients.auth())) {
@@ -982,7 +982,7 @@ class GitLabClientTest {
     void get_shouldMergeHeadersInOrder_whenDefaultsAndOverlayPresent() throws IOException {
         when(transport.execute(any())).thenReturn(okResponse());
         final GitLabClientConfiguration config = TestClients.configurationBuilder(GITLAB_BASE)
-                .defaultHeaders(HttpHeaders.of("X-Order", "default", "X-Keep", "kept"))
+                .settings(s -> s.defaultHeaders(HttpHeaders.of("X-Order", "default", "X-Keep", "kept")))
                 .build();
 
         try (final GitLabClient client = TestGitLabClients.raw(transport, config, TestClients.auth())) {

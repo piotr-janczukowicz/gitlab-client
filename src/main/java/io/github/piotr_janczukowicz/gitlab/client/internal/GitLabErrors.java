@@ -15,6 +15,7 @@ import io.github.piotr_janczukowicz.gitlab.json.GitLabJsonCodecs;
 import io.github.piotr_janczukowicz.http.HttpErrorBodies;
 import io.github.piotr_janczukowicz.http.HttpMethod;
 import io.github.piotr_janczukowicz.http.HttpResponse;
+import io.github.piotr_janczukowicz.http.client.HttpErrorMapper;
 import io.github.piotr_janczukowicz.http.client.internal.ErrorBodyReader;
 import io.github.piotr_janczukowicz.http.client.internal.ErrorBodyReader.ErrorBody;
 import io.github.piotr_janczukowicz.json.JsonCodec;
@@ -38,13 +39,39 @@ import org.jspecify.annotations.Nullable;
  * validation failures are a 400 whose {@code message} maps fields to their messages, so a 400 with such a map, and a
  * 422, are {@link GitLabValidationException}; a 400 for a missing attribute has a text message and stays a plain
  * {@link GitLabApiException}.
+ *
+ * <p>An instance maps the failed responses of one client and reads time from the clock that stamps the rate-limit quota
+ * of that client.
  */
-final class GitLabErrors {
+final class GitLabErrors implements HttpErrorMapper {
 
     private static final JsonCodec CODEC = GitLabJsonCodecs.defaults();
 
-    private GitLabErrors() {
-        throw new UnsupportedOperationException("Utility class");
+    private final Clock clock;
+
+    /**
+     * Mapper that reads time from {@code clock}.
+     *
+     * @param clock time source of the rate-limit data
+     * @throws NullPointerException if {@code clock} is {@code null}
+     */
+    GitLabErrors(final Clock clock) {
+        this.clock = requireNonNull(clock, "clock");
+    }
+
+    @Override
+    public RuntimeException map(final HttpMethod method, final HttpResponse response, final URI requestUri) {
+        return toException(method, response, requestUri, clock);
+    }
+
+    @Override
+    public RuntimeException redirectFailure(
+            final HttpResponse response,
+            final String message,
+            final @Nullable String rawBody,
+            final @Nullable HttpMethod method,
+            final URI uri) {
+        return new GitLabApiException(response.statusCode(), message, rawBody, response.headers(), method, uri);
     }
 
     static GitLabApiException toException(

@@ -303,7 +303,7 @@ class GitLabCallerListTest {
         assertThat(thrown)
                 .isInstanceOf(PaginationException.class)
                 .hasMessageContaining("outside the API base URI")
-                .hasMessageContaining("the Link scheme, host or port differs from the base URI: configure the client"
+                .hasMessageContaining("its scheme, host or port differs from the base URI: configure the client"
                         + " with the host name the server answers with, which a proxy may change");
     }
 
@@ -668,11 +668,11 @@ class GitLabCallerListTest {
                         AuthenticationProviders.bearer("token"),
                         "gitlab-test/1.0",
                         GitLabClientConfiguration.builder()
-                                .baseUri(BASE)
-                                .pagination(PaginationConfiguration.builder()
-                                        .perPage(perPage)
-                                        .maxPages(maxPages)
-                                        .build())
+                                .settings(s -> s.baseUri(BASE)
+                                        .pagination(PaginationConfiguration.builder()
+                                                .perPage(perPage)
+                                                .maxPages(maxPages)
+                                                .build()))
                                 .build(),
                         (transport, retry, detector) -> transport)
                 .build();

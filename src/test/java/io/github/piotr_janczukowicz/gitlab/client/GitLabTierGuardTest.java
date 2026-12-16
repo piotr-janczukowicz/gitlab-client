@@ -157,7 +157,7 @@ class GitLabTierGuardTest {
     @Test
     void build_shouldRefuseATier_whenTheHostIsGitLabComInUpperCase() {
         final GitLabClientConfiguration.Builder builder = GitLabClientConfiguration.builder()
-                .baseUri(URI.create("https://GITLAB.COM"))
+                .settings(s -> s.baseUri(URI.create("https://GITLAB.COM")))
                 .tier(GitLabTier.PREMIUM);
 
         final Throwable thrown = catchThrowable(builder::build);
@@ -168,7 +168,7 @@ class GitLabTierGuardTest {
     @Test
     void build_shouldRefuseATier_whenTheFlavorIsExplicitlyGitLabCom() {
         final GitLabClientConfiguration.Builder builder = GitLabClientConfiguration.builder()
-                .baseUri(SELF_MANAGED_ROOT)
+                .settings(s -> s.baseUri(SELF_MANAGED_ROOT))
                 .flavor(GitLabFlavor.GITLAB_COM)
                 .tier(GitLabTier.PREMIUM);
 
@@ -180,13 +180,13 @@ class GitLabTierGuardTest {
     @Test
     void build_shouldAcceptATier_whenTheFlavorIsSelfManagedOnAnyHost() {
         final GitLabClientConfiguration.Builder builder = GitLabClientConfiguration.builder()
-                .baseUri(URI.create("https://gitlab.com"))
+                .settings(s -> s.baseUri(URI.create("https://gitlab.com")))
                 .flavor(GitLabFlavor.SELF_MANAGED)
                 .tier(GitLabTier.PREMIUM);
 
         final GitLabClientConfiguration configuration = builder.build();
 
-        assertThat(configuration.tier()).contains(GitLabTier.PREMIUM);
+        assertThat(configuration.tier()).isEqualTo(GitLabTier.PREMIUM);
     }
 
     @Test
@@ -195,12 +195,12 @@ class GitLabTierGuardTest {
 
         final GitLabClientConfiguration configuration = builder.build();
 
-        assertThat(configuration.tier()).isEmpty();
+        assertThat(configuration.tier()).isNull();
     }
 
     private static GitLabCaller caller(final GitLabFlavor flavor, final GitLabTier tier) {
         final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
-                .baseUri(SELF_MANAGED_ROOT)
+                .settings(s -> s.baseUri(SELF_MANAGED_ROOT))
                 .flavor(flavor)
                 .tier(tier)
                 .build();

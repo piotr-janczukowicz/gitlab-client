@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.json.JsonCodec;
-import io.github.piotr_janczukowicz.json.JsonDecodeException;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.lang.reflect.Constructor;
 import java.nio.charset.StandardCharsets;
@@ -48,13 +47,12 @@ class GitLabJsonCodecsTest {
     }
 
     @Test
-    void decode_shouldRefuse_whenAPrimitiveComponentIsMissing() {
+    void decode_shouldReadTheJavaDefault_whenAPrimitiveComponentIsMissing() {
         final byte[] json = "{}".getBytes(StandardCharsets.UTF_8);
 
-        final Throwable thrown =
-                catchThrowable(() -> GitLabJsonCodecs.defaults().decode(json, Project.class));
+        final Project decoded = GitLabJsonCodecs.defaults().decode(json, Project.class);
 
-        assertThat(thrown).isInstanceOf(JsonDecodeException.class);
+        assertThat(decoded.id()).isZero();
     }
 
     @ParameterizedTest

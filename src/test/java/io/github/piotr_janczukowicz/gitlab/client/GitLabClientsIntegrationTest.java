@@ -113,8 +113,9 @@ class GitLabClientsIntegrationTest {
     @Test
     void execute_shouldNotResendThePrivateToken_whenTheServerRejectsItWith401() {
         HTTP.stub(GET, "/api/v4/user", status(401), status(200));
-        final GitLabClientConfiguration configuration =
-                GitLabClientConfiguration.builder().baseUri(HTTP.baseUri()).build();
+        final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
+                .settings(s -> s.baseUri(HTTP.baseUri()))
+                .build();
 
         final Throwable thrown;
         try (GitLabClient client =
@@ -138,8 +139,9 @@ class GitLabClientsIntegrationTest {
     }
 
     private static GitLabClient client(final URI instanceRoot) {
-        final GitLabClientConfiguration configuration =
-                GitLabClientConfiguration.builder().baseUri(instanceRoot).build();
+        final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
+                .settings(s -> s.baseUri(instanceRoot))
+                .build();
         return GitLabClients.create(AuthenticationProviders.bearer("token"), AGENT, configuration);
     }
 }

@@ -11,7 +11,7 @@ import java.util.random.RandomGenerator;
 import org.jspecify.annotations.Nullable;
 
 final class RateLimitStack
-        extends io.github.piotr_janczukowicz.testsupport.client.RateLimitStack<GitLabClient, GitLabRateLimitListener> {
+        extends io.github.piotr_janczukowicz.http.testsupport.RateLimitStack<GitLabClient, GitLabRateLimitListener> {
 
     RateLimitStack(final HttpTransport delegate) {
         this(delegate, builder -> builder);
