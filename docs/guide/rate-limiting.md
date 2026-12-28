@@ -17,7 +17,8 @@ RetryConfiguration retry = RetryConfiguration.builder()
         .maxRateLimitWait(Duration.ofMinutes(2))
         .maxRateLimitAttempts(3)
         .build();
-GitLabClientConfiguration configuration = GitLabClientConfiguration.builder().retry(retry).build();
+GitLabClientConfiguration configuration =
+        GitLabClientConfiguration.builder().settings(s -> s.retry(retry)).build();
 ```
 
 ## How a limit is read
@@ -88,11 +89,11 @@ Defaults: 64 entries, 1 MiB per body and 4 MiB in all. Each limit is at least 1.
 
 ```java
 GitLabClientConfiguration.builder()
-        .conditionalCache(ConditionalCacheConfiguration.builder()
+        .settings(s -> s.conditionalCache(ConditionalCacheConfiguration.builder()
                 .maxEntries(256)
                 .maxBodyBytes(2 * 1024 * 1024)
                 .maxBytes(16L * 1024 * 1024)
-                .build())
+                .build()))
         .build();
 ```
 
@@ -106,8 +107,7 @@ threads do not all hit the limit in turn.
 
 ```java
 GitLabClientConfiguration.builder()
-        .transport(HttpTransportConfiguration.builder().maxConcurrentRequests(4).build())
-        .mutationInterval(Duration.ofSeconds(1))
+        .settings(s -> s.transport(t -> t.maxConcurrentRequests(4)).mutationInterval(Duration.ofSeconds(1)))
         .build();
 ```
 

@@ -1,39 +1,51 @@
 package io.github.piotr_janczukowicz.gitlab.client;
 
-import static io.github.piotr_janczukowicz.util.ValidationUtils.requireAtLeast;
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
 import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabApiBase;
 import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabCredentialHeaders;
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitListener;
-import io.github.piotr_janczukowicz.http.HttpHeaders;
-import io.github.piotr_janczukowicz.http.client.HttpCallObserver;
+import io.github.piotr_janczukowicz.http.client.ServiceClientSettings;
 import io.github.piotr_janczukowicz.http.client.internal.ClientSettings;
-import io.github.piotr_janczukowicz.http.client.internal.RateLimitSettings;
-import io.github.piotr_janczukowicz.http.transport.ConditionalCacheConfiguration;
-import io.github.piotr_janczukowicz.http.transport.HttpTransportConfiguration;
-import io.github.piotr_janczukowicz.http.transport.RetryConfiguration;
-import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
 import java.net.URI;
 import java.time.Duration;
-import java.util.Optional;
+import java.util.function.UnaryOperator;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Settings of a {@link GitLabClient}: where the instance is, what the transport, the retry and the response cache may
- * do, and the flavor and tier of the instance. Build one with {@link #builder()}; {@link #defaults()} targets
- * gitlab.com.
+ * Settings of a {@link GitLabClient}: the settings every service client shares, and the rate-limit listener, flavor and
+ * tier of a GitLab instance. Build one with {@link #builder()}; {@link #defaults()} targets gitlab.com.
  *
- * <p>Defaults: up to 100 requests in flight and 60 seconds of waiting for a slot ({@link #transport()}); the retry of
- * {@link RetryConfiguration#defaults()}; a conditional cache of 64 responses, at most 1 MiB per body and 4 MiB of
- * bodies in all; no pause between mutations.
+ * <p>The base URI of the shared settings is the root of the instance, such as {@code https://gitlab.com} or
+ * {@code https://example.com/gitlab}; the client appends {@code /api/v4}, and a root that already ends in
+ * {@code /api/v4} is accepted and kept as given. Defaults: up to 100 requests in flight and 60 seconds of waiting for a
+ * slot, no pause between mutations, because GitLab documents no minimum, and the defaults of
+ * {@link ServiceClientSettings} for the rest.
  *
- * <p>An instance is immutable.
+ * <p>The constructor refuses a {@code null} {@code settings} with a {@link NullPointerException}. It then refuses, with
+ * an {@link IllegalArgumentException} and in this order, a base URI that is not an absolute {@code http} or
+ * {@code https} instance root with a host Java can parse and without user info, a query or a fragment; default headers
+ * that set {@code Authorization}, {@code PRIVATE-TOKEN} or {@code JOB-TOKEN}, which
+ * {@link GitLabAuthenticationProviders} send; and a tier for gitlab.com, that is when the flavor, set or implied by the
+ * base URI, is {@link GitLabFlavor#GITLAB_COM}.
+ *
+ * @param settings the shared settings of the client
+ * @param rateLimitListener listener of the rate-limit quota that responses report, or {@code null} for none
+ * @param flavor the flavor of the instance, or {@code null} to derive it from the base URI
+ * @param tier the subscription tier of the instance, or {@code null} if it is not known, in which case no operation is
+ *     refused for its tier
  */
-public final class GitLabClientConfiguration {
+public record GitLabClientConfiguration(
+        ServiceClientSettings settings,
+        @Nullable GitLabRateLimitListener rateLimitListener,
+        @Nullable GitLabFlavor flavor,
+        @Nullable GitLabTier tier) {
 
     /** The root of gitlab.com, the instance a configuration targets unless it names another. */
     public static final URI DEFAULT_BASE_URI = URI.create("https://gitlab.com");
+
+    private static final ServiceClientSettings.Defaults DEFAULTS =
+            new ServiceClientSettings.Defaults(DEFAULT_BASE_URI, UnaryOperator.identity(), Duration.ZERO);
 
     private static final String CREDENTIAL_HEADER_REASON =
             "the credentials come from the authentication provider, such as GitLabAuthenticationProviders.personalToken";
@@ -42,33 +54,13 @@ public final class GitLabClientConfiguration {
             "a tier cannot be set for gitlab.com: a gitlab.com subscription belongs to a top-level group, so one token "
                     + "can reach groups of different tiers; set a tier only for a self-managed or Dedicated instance";
 
-    private final URI baseUri;
-    private final HttpHeaders defaultHeaders;
-    private final HttpTransportConfiguration transport;
-    private final RetryConfiguration retry;
-    private final Duration mutationInterval;
-    private final ConditionalCacheConfiguration conditionalCache;
-    private final @Nullable GitLabRateLimitListener rateLimitListener;
-    private final @Nullable HttpCallObserver callObserver;
-    private final boolean isInsecureHttpAllowed;
-    private final @Nullable GitLabFlavor flavor;
-    private final @Nullable GitLabTier tier;
-    private final PaginationConfiguration pagination;
-
-    @SuppressWarnings("PMD.LawOfDemeter")
-    private GitLabClientConfiguration(final Builder builder) {
-        this.baseUri = builder.baseUri;
-        this.defaultHeaders = builder.defaultHeaders;
-        this.transport = builder.transport;
-        this.retry = builder.retry;
-        this.mutationInterval = builder.mutationInterval;
-        this.conditionalCache = builder.conditionalCache;
-        this.rateLimitListener = builder.rateLimitListener;
-        this.callObserver = builder.callObserver;
-        this.isInsecureHttpAllowed = builder.isInsecureHttpAllowed;
-        this.flavor = builder.flavor;
-        this.tier = builder.tier;
-        this.pagination = builder.pagination;
+    public GitLabClientConfiguration {
+        requireNonNull(settings, "settings");
+        final GitLabApiBase base = GitLabApiBase.of(settings.baseUri());
+        ClientSettings.requireNoHeaders(settings, GitLabCredentialHeaders.NAMES, CREDENTIAL_HEADER_REASON);
+        if (tier != null && (flavor != null ? flavor : base.impliedFlavor()) == GitLabFlavor.GITLAB_COM) {
+            throw new IllegalArgumentException(GITLAB_COM_TIER_MESSAGE);
+        }
     }
 
     /**
@@ -89,239 +81,40 @@ public final class GitLabClientConfiguration {
         return new Builder();
     }
 
-    /**
-     * Root URI of the instance. A trailing {@code /api/v4} is accepted and not repeated.
-     *
-     * @return the instance root
-     */
-    public URI baseUri() {
-        return baseUri;
-    }
-
-    /**
-     * Headers sent with every request, after {@code Accept: application/json} and before the headers of a call.
-     *
-     * @return the headers; never contains {@code User-Agent}, which is a client argument
-     */
-    public HttpHeaders defaultHeaders() {
-        return defaultHeaders;
-    }
-
-    /**
-     * Connection and concurrency limits of the transport.
-     *
-     * @return the transport settings
-     */
-    public HttpTransportConfiguration transport() {
-        return transport;
-    }
-
-    /**
-     * How a failed request is retried.
-     *
-     * @return the retry settings
-     */
-    public RetryConfiguration retry() {
-        return retry;
-    }
-
-    /**
-     * The least time between two requests that change state, or zero for no pacing.
-     *
-     * @return the interval
-     */
-    public Duration mutationInterval() {
-        return mutationInterval;
-    }
-
-    /**
-     * Limits of the conditional cache, which cannot be switched off.
-     *
-     * @return the cache limits
-     */
-    public ConditionalCacheConfiguration conditionalCache() {
-        return conditionalCache;
-    }
-
-    /**
-     * Listener of the rate-limit quota that responses report.
-     *
-     * @return the listener, or {@code null} for none
-     */
-    public @Nullable GitLabRateLimitListener rateLimitListener() {
-        return rateLimitListener;
-    }
-
-    /**
-     * Observer of every call.
-     *
-     * @return the observer, or {@code null} for none
-     */
-    public @Nullable HttpCallObserver callObserver() {
-        return callObserver;
-    }
-
-    /**
-     * Whether a plain {@code http} base URI to a remote host is allowed, which sends the credentials unencrypted.
-     *
-     * @return {@code true} if it is allowed; {@code false} by default
-     */
-    public boolean allowInsecureHttp() {
-        return isInsecureHttpAllowed;
-    }
-
-    /**
-     * The flavor that was set.
-     *
-     * @return the flavor, or empty if the client is to derive it from the base URI
-     */
-    public Optional<GitLabFlavor> flavor() {
-        return Optional.ofNullable(flavor);
-    }
-
-    /**
-     * The subscription tier of the instance that was set.
-     *
-     * @return the tier, or empty if it is not known, in which case no operation is refused for its tier
-     */
-    public Optional<GitLabTier> tier() {
-        return Optional.ofNullable(tier);
-    }
-
-    /**
-     * Page size and page limit of list calls.
-     *
-     * @return the pagination settings
-     */
-    public PaginationConfiguration pagination() {
-        return pagination;
-    }
-
     /** Collects the settings of a {@link GitLabClientConfiguration}; {@link #build()} checks them. */
     public static final class Builder {
 
-        private URI baseUri = DEFAULT_BASE_URI;
-        private HttpHeaders defaultHeaders = HttpHeaders.empty();
-        private HttpTransportConfiguration transport = HttpTransportConfiguration.defaults();
-        private RetryConfiguration retry = RetryConfiguration.defaults();
-        private Duration mutationInterval = Duration.ZERO;
-        private ConditionalCacheConfiguration conditionalCache = ConditionalCacheConfiguration.defaults();
+        private ServiceClientSettings.Builder settings = ServiceClientSettings.builder(DEFAULTS);
         private @Nullable GitLabRateLimitListener rateLimitListener;
-        private @Nullable HttpCallObserver callObserver;
-        private boolean isInsecureHttpAllowed;
         private @Nullable GitLabFlavor flavor;
         private @Nullable GitLabTier tier;
-        private PaginationConfiguration pagination = PaginationConfiguration.defaults();
 
         private Builder() {}
 
         /**
-         * Root URI of the instance, such as {@code https://gitlab.com} or {@code https://example.com/gitlab}.
+         * Changes the shared settings, such as the instance root, the default headers or the transport. The customiser
+         * is applied at once to the settings builder this builder holds, so the changes of several calls add up. The
+         * customiser receives the builder that already holds the GitLab presets; a customiser that returns a fresh
+         * builder drops them.
          *
-         * @param baseUri the instance root; a trailing {@code /api/v4} is accepted and not repeated
+         * @param customiser changes the builder it is given and returns the builder to keep
          * @return this builder
-         * @throws NullPointerException if {@code baseUri} is {@code null}
+         * @throws NullPointerException if {@code customiser} or the builder it returns is {@code null}
          */
-        public Builder baseUri(final URI baseUri) {
-            this.baseUri = requireNonNull(baseUri, "baseUri");
-            return this;
-        }
-
-        /**
-         * Headers to send with every request.
-         *
-         * @param defaultHeaders the headers; they must not set {@code User-Agent}, which is a client argument, nor
-         *     {@code Authorization}, {@code PRIVATE-TOKEN} or {@code JOB-TOKEN}, which
-         *     {@link GitLabAuthenticationProviders} send
-         * @return this builder
-         * @throws NullPointerException if {@code defaultHeaders} is {@code null}
-         */
-        public Builder defaultHeaders(final HttpHeaders defaultHeaders) {
-            this.defaultHeaders = requireNonNull(defaultHeaders, "defaultHeaders");
-            return this;
-        }
-
-        /**
-         * Connection and concurrency limits of the transport.
-         *
-         * @param transport the settings; a limit on requests in flight from 1 to 100
-         * @return this builder
-         * @throws NullPointerException if {@code transport} is {@code null}
-         */
-        public Builder transport(final HttpTransportConfiguration transport) {
-            this.transport = requireNonNull(transport, "transport");
-            return this;
-        }
-
-        /**
-         * How a failed request is retried. Rate-limited responses are always retried and rate limits are always
-         * coordinated across calls.
-         *
-         * @param retry the settings
-         * @return this builder
-         * @throws NullPointerException if {@code retry} is {@code null}
-         */
-        public Builder retry(final RetryConfiguration retry) {
-            this.retry = requireNonNull(retry, "retry");
-            return this;
-        }
-
-        /**
-         * The least time between two requests that change state.
-         *
-         * @param mutationInterval the interval; zero for no pacing, which is the default because GitLab documents no
-         *     minimum
-         * @return this builder
-         * @throws NullPointerException if {@code mutationInterval} is {@code null}
-         */
-        public Builder mutationInterval(final Duration mutationInterval) {
-            this.mutationInterval = requireNonNull(mutationInterval, "mutationInterval");
-            return this;
-        }
-
-        /**
-         * Limits of the conditional cache, which cannot be switched off.
-         *
-         * @param conditionalCache the cache limits
-         * @return this builder
-         * @throws NullPointerException if {@code conditionalCache} is {@code null}
-         */
-        public Builder conditionalCache(final ConditionalCacheConfiguration conditionalCache) {
-            this.conditionalCache = requireNonNull(conditionalCache, "conditionalCache");
+        public Builder settings(final UnaryOperator<ServiceClientSettings.Builder> customiser) {
+            this.settings =
+                    requireNonNull(requireNonNull(customiser, "customiser").apply(settings), "customised settings");
             return this;
         }
 
         /**
          * Listener of the rate-limit quota that responses report, called for every response that carries one.
          *
-         * @param rateLimitListener the listener, or {@code null} for none
+         * @param listener the listener, or {@code null} for none
          * @return this builder
          */
-        public Builder rateLimitListener(final @Nullable GitLabRateLimitListener rateLimitListener) {
-            this.rateLimitListener = rateLimitListener;
-            return this;
-        }
-
-        /**
-         * Observer of every call.
-         *
-         * @param callObserver the observer, or {@code null} for none
-         * @return this builder
-         */
-        public Builder callObserver(final @Nullable HttpCallObserver callObserver) {
-            this.callObserver = callObserver;
-            return this;
-        }
-
-        /**
-         * Allows a plain {@code http} base URI to a remote host, which sends the credentials unencrypted. A loopback
-         * host never needs it.
-         *
-         * @param allowInsecureHttp {@code true} to allow it
-         * @return this builder
-         */
-        public Builder allowInsecureHttp(final boolean allowInsecureHttp) {
-            this.isInsecureHttpAllowed = allowInsecureHttp;
+        public Builder rateLimitListener(final @Nullable GitLabRateLimitListener listener) {
+            this.rateLimitListener = listener;
             return this;
         }
 
@@ -348,43 +141,15 @@ public final class GitLabClientConfiguration {
         }
 
         /**
-         * Page size and page limit of list calls.
-         *
-         * @param pagination the settings
-         * @return this builder
-         * @throws NullPointerException if {@code pagination} is {@code null}
-         */
-        public Builder pagination(final PaginationConfiguration pagination) {
-            this.pagination = requireNonNull(pagination, "pagination");
-            return this;
-        }
-
-        /**
-         * Checks the settings and builds the configuration.
+         * Builds and checks the configuration.
          *
          * @return the configuration
-         * @throws IllegalArgumentException if the base URI is not an acceptable instance root, a tier is set for
-         *     gitlab.com (the flavor, set or derived from the base URI, is {@link GitLabFlavor#GITLAB_COM}), the
-         *     default headers set {@code User-Agent}, {@code Authorization}, {@code PRIVATE-TOKEN} or
-         *     {@code JOB-TOKEN}, {@code retry} does not retry rate-limited responses, does not coordinate rate limits
-         *     or allows fewer than two rate-limit attempts, or the mutation interval is negative
+         * @throws NullPointerException if the transport customiser returns {@code null}
+         * @throws IllegalArgumentException if a check of the shared settings fails (see {@link ServiceClientSettings}),
+         *     or a check of the configuration fails (see {@link GitLabClientConfiguration})
          */
         public GitLabClientConfiguration build() {
-            final GitLabApiBase base = GitLabApiBase.of(baseUri);
-            ClientSettings.requireNoUserAgent(defaultHeaders);
-            for (final String credentialHeader : GitLabCredentialHeaders.NAMES) {
-                ClientSettings.requireNoHeader(defaultHeaders, credentialHeader, CREDENTIAL_HEADER_REASON);
-            }
-            RateLimitSettings.requireHandling(retry);
-            requireAtLeast(mutationInterval, Duration.ZERO, "mutationInterval");
-            if (tier != null && effectiveFlavor(base) == GitLabFlavor.GITLAB_COM) {
-                throw new IllegalArgumentException(GITLAB_COM_TIER_MESSAGE);
-            }
-            return new GitLabClientConfiguration(this);
-        }
-
-        private GitLabFlavor effectiveFlavor(final GitLabApiBase base) {
-            return flavor != null ? flavor : base.impliedFlavor();
+            return new GitLabClientConfiguration(settings.build(), rateLimitListener, flavor, tier);
         }
     }
 }

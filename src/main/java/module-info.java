@@ -3,7 +3,7 @@
 module io.github.piotr_janczukowicz.gitlabclient {
     requires transitive tools.jackson.databind;
     requires org.jspecify;
-    requires transitive common.core;
+    requires transitive common.http;
 
     exports io.github.piotr_janczukowicz.gitlab;
     exports io.github.piotr_janczukowicz.gitlab.client;

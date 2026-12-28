@@ -43,7 +43,9 @@ class GitLabAuthIntegrationTest {
         try (GitLabClient client = GitLabClients.create(
                 auth,
                 AGENT,
-                GitLabClientConfiguration.builder().baseUri(HTTP.baseUri()).build())) {
+                GitLabClientConfiguration.builder()
+                        .settings(s -> s.baseUri(HTTP.baseUri()))
+                        .build())) {
             client.execute(HttpCall.get("/projects/1"));
         }
     }

@@ -62,8 +62,7 @@ class GitLabTierGuardIntegrationTest {
                 AuthenticationProviders.none(),
                 "gitlab-test/1.0",
                 GitLabClientConfiguration.builder()
-                        .baseUri(HTTP.baseUri())
-                        .allowInsecureHttp(true)
+                        .settings(s -> s.baseUri(HTTP.baseUri()).allowInsecureHttp(true))
                         .flavor(GitLabFlavor.SELF_MANAGED)
                         .tier(tier)
                         .build());

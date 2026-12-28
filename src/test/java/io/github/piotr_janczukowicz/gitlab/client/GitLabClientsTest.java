@@ -34,7 +34,7 @@ class GitLabClientsTest {
     @Test
     void create_shouldDeriveSelfManaged_whenBaseUriIsAnotherHost() {
         final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
-                .baseUri(URI.create("https://gitlab.example.test"))
+                .settings(s -> s.baseUri(URI.create("https://gitlab.example.test")))
                 .build();
 
         try (GitLabClient client = GitLabClients.create(AUTH, AGENT, configuration)) {
@@ -45,7 +45,7 @@ class GitLabClientsTest {
     @Test
     void create_shouldPreferTheExplicitFlavorAndKeepTheTier_whenBothAreConfigured() {
         final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
-                .baseUri(URI.create("https://gitlab.example.test"))
+                .settings(s -> s.baseUri(URI.create("https://gitlab.example.test")))
                 .flavor(GitLabFlavor.DEDICATED)
                 .tier(GitLabTier.PREMIUM)
                 .build();
@@ -61,7 +61,7 @@ class GitLabClientsTest {
     @Test
     void create_shouldRefuse_whenBaseUriIsPlainHttpToARemoteHost() {
         final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
-                .baseUri(URI.create("http://gitlab.example.test"))
+                .settings(s -> s.baseUri(URI.create("http://gitlab.example.test")))
                 .build();
 
         final Throwable thrown = catchThrowable(() -> GitLabClients.create(AUTH, AGENT, configuration));
@@ -75,8 +75,8 @@ class GitLabClientsTest {
     @Test
     void create_shouldAccept_whenPlainHttpIsAllowed() {
         final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
-                .baseUri(URI.create("http://gitlab.example.test"))
-                .allowInsecureHttp(true)
+                .settings(
+                        s -> s.baseUri(URI.create("http://gitlab.example.test")).allowInsecureHttp(true))
                 .build();
 
         try (GitLabClient client = GitLabClients.create(AUTH, AGENT, configuration)) {
@@ -87,8 +87,9 @@ class GitLabClientsTest {
     @ParameterizedTest
     @ValueSource(strings = {"http://localhost:8080", "http://127.0.0.1:8080", "http://app.localhost"})
     void create_shouldAccept_whenPlainHttpTargetsTheLocalMachine(final String baseUri) {
-        final GitLabClientConfiguration configuration =
-                GitLabClientConfiguration.builder().baseUri(URI.create(baseUri)).build();
+        final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
+                .settings(s -> s.baseUri(URI.create(baseUri)))
+                .build();
 
         try (GitLabClient client = GitLabClients.create(AUTH, AGENT, configuration)) {
             assertThat(client.flavor()).isEqualTo(GitLabFlavor.SELF_MANAGED);

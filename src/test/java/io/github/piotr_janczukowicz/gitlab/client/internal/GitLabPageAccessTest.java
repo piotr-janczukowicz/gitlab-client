@@ -2,6 +2,7 @@ package io.github.piotr_janczukowicz.gitlab.client.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPage;
 import io.github.piotr_janczukowicz.pagination.PageWalk;
@@ -25,13 +26,6 @@ class GitLabPageAccessTest {
     }
 
     @Test
-    void register_shouldThrowNullPointerException_whenTheFactoryIsNull() {
-        final Throwable thrown = catchThrowable(() -> GitLabPageAccess.register(null));
-
-        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("factory");
-    }
-
-    @Test
     void list_shouldBuildAPageWithTheGivenParts_whenCalled() {
         final PageWalk<GitLabPage<String>> walk = new PageWalk<>() {
             @Override
@@ -47,14 +41,23 @@ class GitLabPageAccessTest {
 
         final GitLabPage<String> page = GitLabPageAccess.list(List.of("a", "b"), walk, 3, 7);
 
-        assertThat(page.items()).containsExactly("a", "b");
-        assertThat(page.pageCount()).isEqualTo(3);
-        assertThat(page.totalCount()).isEqualTo(7);
+        assertSoftly(softly -> {
+            softly.assertThat(page.items()).containsExactly("a", "b");
+            softly.assertThat(page.pageCount()).isEqualTo(3);
+            softly.assertThat(page.totalCount()).isEqualTo(7);
+        });
     }
 
     @Test
     void initialize_shouldInitializeTheType_whenItIsAccessible() {
         final Throwable thrown = catchThrowable(() -> GitLabPageAccess.initialize(GitLabPage.class));
+
+        assertThat(thrown).isNull();
+    }
+
+    @Test
+    void initializePage_shouldInitializeThePageType_whenCalled() {
+        final Throwable thrown = catchThrowable(GitLabPageAccess::initializePage);
 
         assertThat(thrown).isNull();
     }

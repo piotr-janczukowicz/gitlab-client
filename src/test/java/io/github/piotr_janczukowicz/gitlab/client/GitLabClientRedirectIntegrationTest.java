@@ -1,7 +1,7 @@
 package io.github.piotr_janczukowicz.gitlab.client;
 
-import io.github.piotr_janczukowicz.testsupport.client.AbstractRedirectIntegrationTest;
-import io.github.piotr_janczukowicz.testsupport.client.WireVendor;
+import io.github.piotr_janczukowicz.http.testsupport.AbstractRedirectIntegrationTest;
+import io.github.piotr_janczukowicz.http.testsupport.WireVendor;
 
 class GitLabClientRedirectIntegrationTest extends AbstractRedirectIntegrationTest<GitLabClient> {
 

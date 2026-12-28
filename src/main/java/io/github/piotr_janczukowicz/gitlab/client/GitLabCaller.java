@@ -15,6 +15,7 @@ import io.github.piotr_janczukowicz.http.MultipartFormData;
 import io.github.piotr_janczukowicz.http.client.AbstractHttpCaller;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
 import io.github.piotr_janczukowicz.json.JsonCodec;
+import io.github.piotr_janczukowicz.pagination.internal.ListWalks;
 import java.io.IOException;
 import java.util.Optional;
 import java.util.Set;
@@ -91,7 +92,7 @@ public final class GitLabCaller extends AbstractHttpCaller {
      */
     public HttpCall pageParameters(
             final HttpCall call, final GitLabPageRequest request, final Set<GitLabPageRequestKind> kinds) {
-        return GitLabListQueries.pageParameters(call, request, kinds, client.pagination());
+        return ListWalks.pageParameters(call, request, GitLabListQueries.INSTANCE, kinds, client.pagination());
     }
 
     /**

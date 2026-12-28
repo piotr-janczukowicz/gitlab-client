@@ -1,12 +1,10 @@
 package io.github.piotr_janczukowicz.gitlab.client.internal;
 
-import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
-
 import io.github.piotr_janczukowicz.gitlab.pagination.GitLabPage;
 import io.github.piotr_janczukowicz.pagination.PageWalk;
+import io.github.piotr_janczukowicz.pagination.internal.PageFactoryHolder;
 import java.lang.invoke.MethodHandles;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -15,7 +13,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class GitLabPageAccess {
 
-    private static final AtomicReference<@Nullable Factory> FACTORY = new AtomicReference<>();
+    private static final PageFactoryHolder<Factory> FACTORY = new PageFactoryHolder<>(GitLabPageAccess::initializePage);
 
     private GitLabPageAccess() {
         throw new UnsupportedOperationException("Utility class");
@@ -28,7 +26,7 @@ public final class GitLabPageAccess {
      * @throws NullPointerException if {@code factory} is {@code null}
      */
     public static void register(final Factory factory) {
-        FACTORY.set(requireNonNull(factory, "factory"));
+        FACTORY.register(factory);
     }
 
     /**
@@ -42,13 +40,14 @@ public final class GitLabPageAccess {
      * @param <T> type of an item
      * @throws NullPointerException if {@code items} or {@code walk} is {@code null}
      * @throws IllegalArgumentException if {@code pageCount} is below one
+     * @throws IllegalStateException if initializing {@link GitLabPage} registers no factory
      */
     public static <T> GitLabPage<T> list(
             final List<T> items,
             final PageWalk<GitLabPage<T>> walk,
             final int pageCount,
             final @Nullable Integer totalCount) {
-        return factory().list(items, walk, pageCount, totalCount);
+        return FACTORY.get().list(items, walk, pageCount, totalCount);
     }
 
     static void initialize(final Class<?> type) {
@@ -59,11 +58,8 @@ public final class GitLabPageAccess {
         }
     }
 
-    private static Factory factory() {
-        if (FACTORY.get() == null) {
-            initialize(GitLabPage.class);
-        }
-        return requireNonNull(FACTORY.get(), "factory");
+    static void initializePage() {
+        initialize(GitLabPage.class);
     }
 
     /** Builds a page. */

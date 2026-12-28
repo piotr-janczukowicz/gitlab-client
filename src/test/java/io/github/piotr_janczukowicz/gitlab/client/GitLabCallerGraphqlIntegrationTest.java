@@ -4,8 +4,8 @@ import static io.github.piotr_janczukowicz.http.HttpMethod.POST;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-import io.github.piotr_janczukowicz.testsupport.client.AbstractGraphqlCallIntegrationTest;
-import io.github.piotr_janczukowicz.testsupport.client.WireVendor;
+import io.github.piotr_janczukowicz.http.testsupport.AbstractGraphqlCallIntegrationTest;
+import io.github.piotr_janczukowicz.http.testsupport.WireVendor;
 import org.junit.jupiter.api.Test;
 
 class GitLabCallerGraphqlIntegrationTest extends AbstractGraphqlCallIntegrationTest<GitLabClient> {
@@ -18,8 +18,9 @@ class GitLabCallerGraphqlIntegrationTest extends AbstractGraphqlCallIntegrationT
     @Test
     void graphql_shouldRefuseAndSendNothing_whenClientAuthenticatesWithAJobToken() {
         HTTP.stub(POST, "/api/graphql", json("{}"));
-        final GitLabClientConfiguration configuration =
-                GitLabClientConfiguration.builder().baseUri(HTTP.baseUri()).build();
+        final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
+                .settings(s -> s.baseUri(HTTP.baseUri()))
+                .build();
 
         final Throwable thrown;
         try (GitLabClient client = GitLabClients.create(

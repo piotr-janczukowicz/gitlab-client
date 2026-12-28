@@ -159,8 +159,8 @@ class GitLabClientConditionalCacheTest {
                 .thenReturn(page(HttpStatus.OK.code(), "{}", ETAG, ETAG_VALUE))
                 .thenReturn(page(HttpStatus.OK.code(), "{}"));
         final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
-                .conditionalCache(
-                        ConditionalCacheConfiguration.builder().maxEntries(1).build())
+                .settings(s -> s.conditionalCache(
+                        ConditionalCacheConfiguration.builder().maxEntries(1).build()))
                 .build();
         final GitLabClient client = TestGitLabClients.defaultStack(transport, configuration);
         try (client) {
@@ -181,8 +181,8 @@ class GitLabClientConditionalCacheTest {
                 .thenReturn(page(HttpStatus.OK.code(), "{\"a\":1}", ETAG, ETAG_VALUE))
                 .thenReturn(page(HttpStatus.OK.code(), "{\"a\":1}"));
         final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
-                .conditionalCache(
-                        ConditionalCacheConfiguration.builder().maxBodyBytes(4).build())
+                .settings(s -> s.conditionalCache(
+                        ConditionalCacheConfiguration.builder().maxBodyBytes(4).build()))
                 .build();
         final GitLabClient client = TestGitLabClients.defaultStack(transport, configuration);
         try (client) {

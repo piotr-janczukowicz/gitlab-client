@@ -10,8 +10,8 @@ import io.github.piotr_janczukowicz.gitlab.client.exception.GitLabApiException;
 import io.github.piotr_janczukowicz.gitlab.client.exception.GitLabValidationError;
 import io.github.piotr_janczukowicz.gitlab.client.exception.GitLabValidationException;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
-import io.github.piotr_janczukowicz.testsupport.client.AbstractErrorMappingIntegrationTest;
-import io.github.piotr_janczukowicz.testsupport.client.WireVendor;
+import io.github.piotr_janczukowicz.http.testsupport.AbstractErrorMappingIntegrationTest;
+import io.github.piotr_janczukowicz.http.testsupport.WireVendor;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 

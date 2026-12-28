@@ -32,8 +32,7 @@ class GitLabClientCallObserverTest {
         try (GitLabClient client = DefaultGitLabClient.builder(
                         scripted.transport(),
                         GitLabClientConfiguration.builder()
-                                .baseUri(BASE)
-                                .callObserver(events::add)
+                                .settings(s -> s.baseUri(BASE).callObserver(events::add))
                                 .build(),
                         AuthenticationProviders.bearer("token"))
                 .userAgent("gitlab-test/1.0")

@@ -3,8 +3,11 @@ package io.github.piotr_janczukowicz.gitlab.json;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
+import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabErrorBody;
+import io.github.piotr_janczukowicz.gitlab.client.internal.GitLabErrorBody.FieldError;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.lang.reflect.Constructor;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 @UnitTest
@@ -17,6 +20,15 @@ class GitLabJsonMappersTest {
         final Object second = GitLabJsonMappers.defaults();
 
         assertThat(second).isSameAs(first);
+    }
+
+    @Test
+    void defaults_shouldReadTheErrorBody_whenTheBodyIsAGitLabError() {
+        final String json = "{\"message\":{\"title\":[\"is missing\"]}}";
+
+        final GitLabErrorBody body = GitLabJsonMappers.defaults().readValue(json, GitLabErrorBody.class);
+
+        assertThat(body.fieldErrors()).containsExactly(new FieldError("title", List.of("is missing")));
     }
 
     @Test

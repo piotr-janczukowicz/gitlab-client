@@ -20,14 +20,13 @@ import io.github.piotr_janczukowicz.http.client.HttpCall;
 import io.github.piotr_janczukowicz.http.client.HttpException;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProvider;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProviders;
-import io.github.piotr_janczukowicz.http.transport.HttpTransportConfiguration;
+import io.github.piotr_janczukowicz.http.testsupport.CredentialCase;
+import io.github.piotr_janczukowicz.http.testsupport.ErrorCase;
+import io.github.piotr_janczukowicz.http.testsupport.WireList;
+import io.github.piotr_janczukowicz.http.testsupport.WireOptions;
+import io.github.piotr_janczukowicz.http.testsupport.WireVendor;
 import io.github.piotr_janczukowicz.json.JsonTypes;
 import io.github.piotr_janczukowicz.test.http.StubHttpServer.StubResponse;
-import io.github.piotr_janczukowicz.testsupport.client.CredentialCase;
-import io.github.piotr_janczukowicz.testsupport.client.ErrorCase;
-import io.github.piotr_janczukowicz.testsupport.client.WireList;
-import io.github.piotr_janczukowicz.testsupport.client.WireOptions;
-import io.github.piotr_janczukowicz.testsupport.client.WireVendor;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -69,25 +68,13 @@ public final class GitLabWireVendor implements WireVendor<GitLabClient> {
                 authentication,
                 GitLabWireVendor.USER_AGENT,
                 configurationBuilder(server, options)
-                        .defaultHeaders(HttpHeaders.of(options.defaultHeaders()).merge(defaultHeaders))
+                        .settings(s -> s.defaultHeaders(
+                                HttpHeaders.of(options.defaultHeaders()).merge(defaultHeaders)))
                         .build());
     }
 
     public static GitLabClientConfiguration.Builder configurationBuilder(final URI server, final WireOptions options) {
-        final HttpTransportConfiguration transport = HttpTransportConfiguration.builder()
-                .maxSlotWait(options.maxSlotWait())
-                .connectTimeout(options.connectTimeout())
-                .responseTimeout(options.responseTimeout())
-                .maxResponseBytes(options.maxResponseBytes())
-                .maxConcurrentRequests(options.maxConcurrentRequests())
-                .build();
-        return GitLabClientConfiguration.builder()
-                .baseUri(server)
-                .transport(transport)
-                .retry(options.retry())
-                .pagination(options.pagination())
-                .mutationInterval(options.mutationInterval())
-                .defaultHeaders(HttpHeaders.of(options.defaultHeaders()));
+        return GitLabClientConfiguration.builder().settings(options.settings(server));
     }
 
     @Override

@@ -2,6 +2,7 @@ package io.github.piotr_janczukowicz.gitlab.client;
 
 import io.github.piotr_janczukowicz.gitlab.client.internal.ClientStacks;
 import io.github.piotr_janczukowicz.gitlab.client.internal.DefaultGitLabClient;
+import io.github.piotr_janczukowicz.http.client.ServiceClientSettings;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProvider;
 import io.github.piotr_janczukowicz.http.client.internal.RetryingTransports;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
@@ -41,23 +42,23 @@ public final class TestGitLabClients {
             final HttpTransport transport,
             final GitLabClientConfiguration configuration,
             final PaginationConfiguration pagination) {
-        return raw(transport, copyOf(configuration).pagination(pagination).build());
-    }
-
-    private static GitLabClientConfiguration.Builder copyOf(final GitLabClientConfiguration configuration) {
-        return GitLabClientConfiguration.builder()
-                .baseUri(configuration.baseUri())
-                .defaultHeaders(configuration.defaultHeaders())
-                .transport(configuration.transport())
-                .retry(configuration.retry())
-                .mutationInterval(configuration.mutationInterval())
-                .conditionalCache(configuration.conditionalCache())
-                .rateLimitListener(configuration.rateLimitListener())
-                .callObserver(configuration.callObserver())
-                .allowInsecureHttp(configuration.allowInsecureHttp())
-                .flavor(configuration.flavor().orElse(null))
-                .tier(configuration.tier().orElse(null))
-                .pagination(configuration.pagination());
+        final ServiceClientSettings settings = configuration.settings();
+        return raw(
+                transport,
+                new GitLabClientConfiguration(
+                        new ServiceClientSettings(
+                                settings.baseUri(),
+                                settings.defaultHeaders(),
+                                settings.transport(),
+                                settings.retry(),
+                                settings.mutationInterval(),
+                                settings.conditionalCache(),
+                                settings.callObserver(),
+                                settings.allowInsecureHttp(),
+                                pagination),
+                        configuration.rateLimitListener(),
+                        configuration.flavor(),
+                        configuration.tier()));
     }
 
     public static GitLabClient defaultStack(final HttpTransport transport) {

@@ -2,24 +2,16 @@ package io.github.piotr_janczukowicz.gitlab.client.internal;
 
 import static io.github.piotr_janczukowicz.util.ValidationUtils.requireNonNull;
 
-import io.github.piotr_janczukowicz.gitlab.GitLabHeaders;
 import io.github.piotr_janczukowicz.gitlab.client.GitLabClientConfiguration;
-import io.github.piotr_janczukowicz.http.HttpHeaderNames;
 import io.github.piotr_janczukowicz.http.client.authentication.AuthenticationProvider;
 import io.github.piotr_janczukowicz.http.client.internal.ClientStack;
 import io.github.piotr_janczukowicz.http.transport.HttpTransport;
-import java.util.Set;
 
 /**
  * Builds the transport stack and the client on it. Exported only to the modules that build clients over their own
  * transport; it is not part of the API.
  */
 public final class ClientStacks {
-
-    // A response depends on the representation that Accept asks for, and on the user that an administrator acts as
-    // with Sudo: both key the cache, so that one user's response is never replayed for another.
-    private static final Set<String> CONDITIONAL_CACHE_VARYING_HEADERS =
-            Set.of(HttpHeaderNames.ACCEPT, GitLabHeaders.SUDO);
 
     private ClientStacks() {
         throw new UnsupportedOperationException("Utility class");
@@ -45,15 +37,10 @@ public final class ClientStacks {
             final ClientStack.RetryLayer retrying) {
         return ClientStack.assembleClient(
                 base,
-                requireNonNull(configuration, "configuration").transport(),
-                configuration.retry(),
+                requireNonNull(configuration, "configuration").settings(),
                 GitLabRateLimitDetector.INSTANCE,
-                configuration.mutationInterval(),
-                configuration.conditionalCache(),
-                CONDITIONAL_CACHE_VARYING_HEADERS,
+                DefaultGitLabClient.PROFILE,
                 retrying,
-                "GitLab",
-                configuration.baseUri(),
                 stack -> DefaultGitLabClient.builder(stack, configuration, auth).userAgent(userAgent));
     }
 }

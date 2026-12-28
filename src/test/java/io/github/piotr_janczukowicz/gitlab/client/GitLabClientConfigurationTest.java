@@ -4,13 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.SoftAssertions.assertSoftly;
 
-import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitListener;
 import io.github.piotr_janczukowicz.http.HttpHeaders;
-import io.github.piotr_janczukowicz.http.client.HttpCallObserver;
-import io.github.piotr_janczukowicz.http.transport.ConditionalCacheConfiguration;
-import io.github.piotr_janczukowicz.http.transport.HttpTransportConfiguration;
 import io.github.piotr_janczukowicz.http.transport.RetryConfiguration;
-import io.github.piotr_janczukowicz.pagination.PaginationConfiguration;
 import io.github.piotr_janczukowicz.testsupport.UnitTest;
 import java.net.URI;
 import java.time.Duration;
@@ -21,108 +16,147 @@ import org.junit.jupiter.params.provider.ValueSource;
 @UnitTest
 class GitLabClientConfigurationTest {
 
+    private static final String GITLAB_COM_TIER_MESSAGE =
+            "a tier cannot be set for gitlab.com: a gitlab.com subscription belongs to a top-level group, so one token "
+                    + "can reach groups of different tiers; set a tier only for a self-managed or Dedicated instance";
+
+    private static final URI SELF_MANAGED_ROOT = URI.create("https://gitlab.example.test");
+
     @Test
-    void defaults_shouldTargetGitlabCom_whenNothingIsSet() {
+    void defaults_shouldTargetGitLabCom_whenNothingIsSet() {
         final GitLabClientConfiguration configuration = GitLabClientConfiguration.defaults();
 
         assertSoftly(softly -> {
-            softly.assertThat(configuration.baseUri()).isEqualTo(URI.create("https://gitlab.com"));
-            softly.assertThat(configuration.defaultHeaders()).isEqualTo(HttpHeaders.empty());
-            softly.assertThat(configuration.transport())
-                    .isEqualTo(HttpTransportConfiguration.builder().build());
-            softly.assertThat(configuration.retry()).isEqualTo(RetryConfiguration.defaults());
-            softly.assertThat(configuration.mutationInterval()).isEqualTo(Duration.ZERO);
-            softly.assertThat(configuration.conditionalCache()).isEqualTo(ConditionalCacheConfiguration.defaults());
-            softly.assertThat(configuration.callObserver()).isNull();
-            softly.assertThat(configuration.allowInsecureHttp()).isFalse();
-            softly.assertThat(configuration.flavor()).isEmpty();
-            softly.assertThat(configuration.tier()).isEmpty();
-            softly.assertThat(configuration.pagination()).isEqualTo(PaginationConfiguration.defaults());
+            softly.assertThat(configuration.settings().baseUri()).isEqualTo(URI.create("https://gitlab.com"));
+            softly.assertThat(configuration.settings().transport().maxConcurrentRequests())
+                    .isEqualTo(100);
+            softly.assertThat(configuration.settings().mutationInterval()).isEqualTo(Duration.ZERO);
+            softly.assertThat(configuration.flavor()).isNull();
+            softly.assertThat(configuration.tier()).isNull();
+            softly.assertThat(configuration.rateLimitListener()).isNull();
         });
     }
 
     @Test
-    void build_shouldKeepEveryValue_whenTheyAreSet() {
-        final HttpCallObserver observer = event -> {};
-        final HttpHeaders headers = HttpHeaders.of("X-Team", "platform");
-        final PaginationConfiguration pagination =
-                PaginationConfiguration.builder().perPage(50).build();
-        final HttpTransportConfiguration transport =
-                HttpTransportConfiguration.builder().maxConcurrentRequests(4).build();
-        final ConditionalCacheConfiguration cache =
-                ConditionalCacheConfiguration.builder().maxEntries(8).build();
+    void builder_shouldKeepBothSettings_whenSettingsIsCalledTwice() {
+        final RetryConfiguration retry =
+                RetryConfiguration.builder().maxIoAttempts(5).build();
 
         final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
-                .baseUri(URI.create("https://gitlab.example.test/gitlab"))
-                .defaultHeaders(headers)
-                .transport(transport)
-                .mutationInterval(Duration.ofMillis(250))
-                .conditionalCache(cache)
-                .callObserver(observer)
-                .allowInsecureHttp(true)
-                .flavor(GitLabFlavor.DEDICATED)
-                .tier(GitLabTier.ULTIMATE)
-                .pagination(pagination)
+                .settings(s -> s.baseUri(SELF_MANAGED_ROOT))
+                .settings(s -> s.retry(retry))
                 .build();
 
         assertSoftly(softly -> {
-            softly.assertThat(configuration.baseUri()).isEqualTo(URI.create("https://gitlab.example.test/gitlab"));
-            softly.assertThat(configuration.defaultHeaders()).isEqualTo(headers);
-            softly.assertThat(configuration.transport()).isEqualTo(transport);
-            softly.assertThat(configuration.mutationInterval()).isEqualTo(Duration.ofMillis(250));
-            softly.assertThat(configuration.conditionalCache()).isSameAs(cache);
-            softly.assertThat(configuration.callObserver()).isSameAs(observer);
-            softly.assertThat(configuration.allowInsecureHttp()).isTrue();
-            softly.assertThat(configuration.flavor()).contains(GitLabFlavor.DEDICATED);
-            softly.assertThat(configuration.tier()).contains(GitLabTier.ULTIMATE);
-            softly.assertThat(configuration.pagination()).isEqualTo(pagination);
+            softly.assertThat(configuration.settings().baseUri()).isEqualTo(SELF_MANAGED_ROOT);
+            softly.assertThat(configuration.settings().retry()).isSameAs(retry);
         });
     }
 
     @Test
-    void build_shouldRefuse_whenMutationIntervalIsNegative() {
-        final GitLabClientConfiguration.Builder builder =
-                GitLabClientConfiguration.builder().mutationInterval(Duration.ofMillis(-1));
+    void settings_shouldRefuse_whenTheCustomiserIsNull() {
+        final GitLabClientConfiguration.Builder builder = GitLabClientConfiguration.builder();
 
-        final Throwable thrown = catchThrowable(builder::build);
+        final Throwable thrown = catchThrowable(() -> builder.settings(null));
 
-        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("mutationInterval");
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("customiser");
+    }
+
+    @Test
+    void settings_shouldRefuse_whenTheCustomiserReturnsNull() {
+        final GitLabClientConfiguration.Builder builder = GitLabClientConfiguration.builder();
+
+        final Throwable thrown = catchThrowable(() -> builder.settings(s -> null));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("customised settings");
+    }
+
+    @Test
+    void constructor_shouldRefuse_whenTheSettingsAreNull() {
+        final Throwable thrown = catchThrowable(() -> new GitLabClientConfiguration(null, null, null, null));
+
+        assertThat(thrown).isInstanceOf(NullPointerException.class).hasMessageContaining("settings");
+    }
+
+    @Test
+    void builder_shouldKeepTheBaseUriAsGiven_whenItEndsInApiV4() {
+        final URI root = URI.create("https://example.test/gitlab/api/v4");
+
+        final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
+                .settings(s -> s.baseUri(root))
+                .build();
+
+        assertThat(configuration.settings().baseUri()).isEqualTo(root);
+    }
+
+    @Test
+    void transport_shouldCustomiseCoreDefaults_whenACustomiserIsGiven() {
+        final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
+                .settings(s -> s.transport(t -> t.maxSlotWait(Duration.ofSeconds(5))))
+                .build();
+
+        assertSoftly(softly -> {
+            softly.assertThat(configuration.settings().transport().maxConcurrentRequests())
+                    .isEqualTo(100);
+            softly.assertThat(configuration.settings().transport().maxSlotWait())
+                    .isEqualTo(Duration.ofSeconds(5));
+        });
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {0, 101, 1000})
-    void transport_shouldRefuseConcurrency_whenOutsideOneToOneHundred(final int maxConcurrentRequests) {
-        final HttpTransportConfiguration.Builder transport =
-                HttpTransportConfiguration.builder().maxConcurrentRequests(maxConcurrentRequests);
+    @ValueSource(strings = {"Authorization", "PRIVATE-TOKEN", "JOB-TOKEN"})
+    void build_shouldRefuseACredentialHeader_whenDefaultHeadersSetIt(final String name) {
+        final GitLabClientConfiguration.Builder builder = GitLabClientConfiguration.builder()
+                .settings(s -> s.defaultHeaders(HttpHeaders.of(name, "secret-value")));
 
-        final Throwable thrown = catchThrowable(transport::build);
+        final Throwable thrown = catchThrowable(builder::build);
 
-        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("maxConcurrentRequests");
+        assertThat(thrown)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("defaultHeaders must not set " + name
+                        + ": the credentials come from the authentication provider, such as "
+                        + "GitLabAuthenticationProviders.personalToken");
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void build_shouldRefuseATier_whenTheFlavorIsGitLabCom(final boolean isFlavorSet) {
+        final GitLabClientConfiguration.Builder builder = GitLabClientConfiguration.builder()
+                .flavor(isFlavorSet ? GitLabFlavor.GITLAB_COM : null)
+                .tier(GitLabTier.PREMIUM);
+
+        final Throwable thrown = catchThrowable(builder::build);
+
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessage(GITLAB_COM_TIER_MESSAGE);
     }
 
     @Test
-    void baseUri_shouldRefuse_whenNull() {
-        final GitLabClientConfiguration.Builder builder = GitLabClientConfiguration.builder();
+    void build_shouldAcceptATier_whenTheFlavorIsSelfManaged() {
+        final GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
+                .settings(s -> s.baseUri(SELF_MANAGED_ROOT))
+                .flavor(GitLabFlavor.SELF_MANAGED)
+                .tier(GitLabTier.ULTIMATE)
+                .build();
 
-        final Throwable thrown = catchThrowable(() -> builder.baseUri(null));
-
-        assertThat(thrown).isInstanceOf(NullPointerException.class);
+        assertSoftly(softly -> {
+            softly.assertThat(configuration.flavor()).isEqualTo(GitLabFlavor.SELF_MANAGED);
+            softly.assertThat(configuration.tier()).isEqualTo(GitLabTier.ULTIMATE);
+        });
     }
 
-    @Test
-    void retry_shouldKeepTheSettings_whenTheyAreSet() {
-        final RetryConfiguration retry = RetryConfiguration.defaults();
-
-        final GitLabClientConfiguration configuration =
-                GitLabClientConfiguration.builder().retry(retry).build();
-
-        assertThat(configuration.retry()).isSameAs(retry);
-    }
-
-    @Test
-    void build_shouldRefuse_whenBaseUriHasAQuery() {
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "https://gitlab.com?private_token=secret",
+                "https://gitlab.com#fragment",
+                "https://user:secret@gitlab.com",
+                "/gitlab",
+                "ftp://gitlab.com",
+                "https://my_host.example"
+            })
+    void build_shouldRefuseTheBaseUri_whenItIsNotAnInstanceRoot(final String root) {
         final GitLabClientConfiguration.Builder builder =
-                GitLabClientConfiguration.builder().baseUri(URI.create("https://gitlab.com?private_token=secret"));
+                GitLabClientConfiguration.builder().settings(s -> s.baseUri(URI.create(root)));
 
         final Throwable thrown = catchThrowable(builder::build);
 
@@ -130,55 +164,12 @@ class GitLabClientConfigurationTest {
     }
 
     @Test
-    void build_shouldKeepTheRateLimitListener_whenOneIsSet() {
-        final GitLabRateLimitListener listener = snapshot -> {};
-
-        final GitLabClientConfiguration configuration =
-                GitLabClientConfiguration.builder().rateLimitListener(listener).build();
-
-        assertThat(configuration.rateLimitListener()).isSameAs(listener);
-    }
-
-    @Test
-    void defaults_shouldHaveNoRateLimitListener_whenNothingIsSet() {
-        assertThat(GitLabClientConfiguration.defaults().rateLimitListener()).isNull();
-    }
-
-    @Test
-    void build_shouldRefuse_whenDefaultHeadersSetTheUserAgent() {
-        final GitLabClientConfiguration.Builder builder =
-                GitLabClientConfiguration.builder().defaultHeaders(HttpHeaders.of("User-Agent", "other/1.0"));
+    void constructor_shouldRefuseUserAgentBeforeCredentials_whenBothAreSet() {
+        final GitLabClientConfiguration.Builder builder = GitLabClientConfiguration.builder()
+                .settings(s -> s.defaultHeaders(HttpHeaders.of("User-Agent", "other/1.0", "PRIVATE-TOKEN", "secret")));
 
         final Throwable thrown = catchThrowable(builder::build);
 
         assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("User-Agent");
-    }
-
-    @ParameterizedTest
-    @ValueSource(
-            strings = {"Authorization", "authorization", "PRIVATE-TOKEN", "private-token", "JOB-TOKEN", "Job-Token"})
-    void build_shouldRefuse_whenDefaultHeadersSetACredential(final String name) {
-        final GitLabClientConfiguration.Builder builder =
-                GitLabClientConfiguration.builder().defaultHeaders(HttpHeaders.of(name, "secret-value"));
-
-        final Throwable thrown = catchThrowable(builder::build);
-
-        assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
-        assertThat(thrown.getMessage())
-                .containsIgnoringCase(name)
-                .contains("GitLabAuthenticationProviders")
-                .doesNotContain("secret-value");
-    }
-
-    @Test
-    void build_shouldRefuse_whenRetrySwitchesRateLimitHandlingOff() {
-        final GitLabClientConfiguration.Builder builder = GitLabClientConfiguration.builder()
-                .retry(RetryConfiguration.builder()
-                        .retryRateLimitedResponses(false)
-                        .build());
-
-        final Throwable thrown = catchThrowable(builder::build);
-
-        assertThat(thrown).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("rate-limited");
     }
 }

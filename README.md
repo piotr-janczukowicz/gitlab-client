@@ -86,13 +86,14 @@ so there is no provider for them.
 
 ## Configuration
 
-`GitLabClients.create(authentication, userAgent, configuration)` takes a `GitLabClientConfiguration`, which wraps the HTTP
-settings (timeouts, retries), the pagination limits (`perPage`, `maxPages`) and the instance: the base URI, the flavor and
-the tier. Without a configuration the client talks to `https://gitlab.com`.
+`GitLabClients.create(authentication, userAgent, configuration)` takes a `GitLabClientConfiguration`. It holds the
+`ServiceClientSettings` that every service client shares (the base URI, headers, transport, retries and pagination
+limits), which `settings(...)` changes, and the settings of the instance: the rate-limit listener, the flavor and the
+tier. Without a configuration the client talks to `https://gitlab.com`.
 
 ```java
 GitLabClientConfiguration configuration = GitLabClientConfiguration.builder()
-        .baseUri(URI.create("https://gitlab.example.com"))
+        .settings(s -> s.baseUri(URI.create("https://gitlab.example.com")))
         .tier(GitLabTier.PREMIUM)
         .build();
 ```

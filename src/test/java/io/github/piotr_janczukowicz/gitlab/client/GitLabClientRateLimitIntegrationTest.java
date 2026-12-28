@@ -14,10 +14,10 @@ import io.github.piotr_janczukowicz.gitlab.client.exception.GitLabRateLimitExcep
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitListener;
 import io.github.piotr_janczukowicz.gitlab.client.ratelimit.GitLabRateLimitSnapshot;
 import io.github.piotr_janczukowicz.http.client.HttpCall;
+import io.github.piotr_janczukowicz.http.testsupport.AbstractRateLimitIntegrationTest;
+import io.github.piotr_janczukowicz.http.testsupport.WireOptions;
+import io.github.piotr_janczukowicz.http.testsupport.WireVendor;
 import io.github.piotr_janczukowicz.test.http.StubHttpServer.StubResponse;
-import io.github.piotr_janczukowicz.testsupport.client.AbstractRateLimitIntegrationTest;
-import io.github.piotr_janczukowicz.testsupport.client.WireOptions;
-import io.github.piotr_janczukowicz.testsupport.client.WireVendor;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
